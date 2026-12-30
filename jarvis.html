@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>J.A.R.V.I.S. // 1A CORE v2.0</title>
+  <style>
+    :root {
+      --bg: #05070a;
+      --panel: #0b0f17;
+      --border: #1e293b;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.35);
+      --text: #e2e8f0;
+      --muted: #64748b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, monospace; }
+    body {
+      background: radial-gradient(circle at center, #0d1522 0%, var(--bg) 75%);
+      color: var(--text);
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 15, 23, 0.85);
+      backdrop-filter: blur(8px);
+    }
+
+    .brand { font-weight: 700; letter-spacing: 2px; color: var(--accent); font-size: 15px; }
+    .status { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+
+    .api-bar {
+      display: flex;
+      gap: 8px;
+      padding: 10px 24px;
+      background: #080b11;
+      border-bottom: 1px solid var(--border);
+    }
+    .api-bar input {
+      flex: 1;
+      min-width: 0;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      outline: none;
+    }
+    .api-bar button, .controls button {
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      transition: 0.2s;
+    }
+    .api-note {
+      padding: 8px 24px;
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.5;
+    }
+    .site-links { display: flex; gap: 12px; font-size: 11px; }
+    .site-links a { color: var(--accent); text-decoration: none; }
+    .site-links a:hover { text-decoration: underline; }
+    .api-bar button:hover, .controls button:hover {
+      background: var(--accent);
+      color: #05070a;
+    }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      overflow: hidden;
+    }
+
+    /* Arc Core Visualizer */
+    .core-zone {
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      position: relative;
+    }
+
+    .arc-reactor {
+      width: 190px;
+      height: 190px;
+      border-radius: 50%;
+      border: 3px solid var(--accent);
+      box-shadow: 0 0 30px var(--accent-glow), inset 0 0 25px var(--accent-glow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: transform 0.3s ease;
+    }
+    .arc-reactor.active {
+      animation: pulse 1.1s infinite alternate;
+    }
+    .arc-inner {
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      border: 2px dashed var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: spin 12s linear infinite;
+    }
+    .arc-core {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #ffffff 10%, var(--accent) 70%);
+      box-shadow: 0 0 25px var(--accent);
+    }
+
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+    @keyframes pulse {
+      0% { transform: scale(1); box-shadow: 0 0 25px var(--accent-glow); }
+      100% { transform: scale(1.07); box-shadow: 0 0 55px var(--accent); }
+    }
+
+    .core-label {
+      margin-top: 22px;
+      font-size: 12px;
+      letter-spacing: 2px;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+
+    /* Terminal / Chat Feed */
+    .terminal {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .log {
+      flex: 1;
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .msg {
+      max-width: 82%;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 14px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: #1e293b;
+      border: 1px solid #334155;
+    }
+    .msg.jarvis {
+      align-self: flex-start;
+      background: rgba(56, 189, 248, 0.08);
+      border-left: 3px solid var(--accent);
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--panel);
+    }
+    .controls input {
+      flex: 1;
+      background: #05070a;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    @media (max-width: 768px) {
+      header { padding: 12px 16px; }
+      .site-links { display: none; }
+      .api-bar { flex-wrap: wrap; padding: 10px 16px; }
+      .api-bar input { flex-basis: 100%; }
+      .api-note { padding: 8px 16px; }
+      main { grid-template-columns: 1fr; grid-template-rows: 220px 1fr; }
+      .core-zone { border-right: none; border-bottom: 1px solid var(--border); }
+      .arc-reactor { width: 130px; height: 130px; }
+      .arc-inner { width: 80px; height: 80px; }
+      .arc-core { width: 38px; height: 38px; }
+      .controls input { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">J.A.R.V.I.S. // 1A CORE v2.0</div>
+    <div class="status">
+      <nav class="site-links" aria-label="Other 1A tools">
+        <a href="./index.html">1A.PDF</a>
+        <a href="./mix.html">1A.MIX</a>
+      </nav>
+      <span class="dot"></span> <span id="sysState">SYSTEMS NOMINAL</span>
+    </div>
+  </header>
+
+  <div class="api-bar">
+    <input type="password" id="apiKey" autocomplete="off" placeholder="Paste your Google AI Studio (Gemini) API key..." />
+    <button onclick="saveKey()">Save Key</button>
+    <button onclick="clearKey()">Clear Key</button>
+    <button onclick="toggleMute()" id="muteBtn">Voice: ON</button>
+  </div>
+  <div class="api-note">Local commands run in this page. Gemini requests (your prompt and API key) go directly to Google; the key is stored in this browser's local storage (not encrypted). Browser speech recognition may use your browser's speech service.</div>
+
+  <main>
+    <section class="core-zone">
+      <div class="arc-reactor" id="reactor">
+        <div class="arc-inner">
+          <div class="arc-core"></div>
+        </div>
+      </div>
+      <div class="core-label" id="coreStatus">STANDBY</div>
+    </section>
+
+    <section class="terminal">
+      <div class="log" id="chatLog">
+        <div class="msg jarvis">Good day, Rohit. All 1A Core systems are online. Enter a Gemini API key above for AI chat, or issue local commands (time, date, open YouTube).</div>
+      </div>
+      <div class="controls">
+        <button onclick="startVoice()" id="micBtn">🎙️ Speak</button>
+        <input type="text" id="cmdInput" placeholder="Enter directive or ask anything..." onkeydown="if(event.key==='Enter') handleInput()" />
+        <button onclick="handleInput()">Execute</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const log = document.getElementById('chatLog');
+    const reactor = document.getElementById('reactor');
+    const coreStatus = document.getElementById('coreStatus');
+    const apiInput = document.getElementById('apiKey');
+    let voiceEnabled = true;
+
+    // Load saved Gemini API key from localStorage if available
+    try {
+      apiInput.value = localStorage.getItem('1a_gemini_key') || '';
+    } catch (e) {
+      // Handle restricted storage environments gracefully
+    }
+
+    function saveKey() {
+      const key = apiInput.value.trim();
+      if (!key) {
+        appendMsg('jarvis', 'Enter a Gemini API key before saving it.');
+        return;
+      }
+      try {
+        localStorage.setItem('1a_gemini_key', key);
+        appendMsg('jarvis', 'API key saved in this browser. It is not encrypted; clear it before using a shared device.');
+      } catch (e) {
+        appendMsg('jarvis', 'Unable to access local storage in this preview sandbox, Rohit.');
+      }
+    }
+
+    function clearKey() {
+      apiInput.value = '';
+      try {
+        localStorage.removeItem('1a_gemini_key');
+        appendMsg('jarvis', 'Saved API key cleared from this browser.');
+      } catch (e) {
+        appendMsg('jarvis', 'Unable to clear local storage in this preview sandbox.');
+      }
+    }
+
+    function toggleMute() {
+      voiceEnabled = !voiceEnabled;
+      document.getElementById('muteBtn').innerText = voiceEnabled ? 'Voice: ON' : 'Voice: OFF';
+      if (!voiceEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+
+    function appendMsg(role, text) {
+      const div = document.createElement('div');
+      div.className = `msg ${role}`;
+      div.innerText = text;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function speak(text) {
+      if (!voiceEnabled || !('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text.replace(/[*#`]/g, ''));
+      const voices = window.speechSynthesis.getVoices();
+      const ukVoice = voices.find(v => v.lang.includes('en-GB') && v.name.toLowerCase().includes('male')) ||
+                      voices.find(v => v.lang.includes('en-GB')) || voices[0];
+      if (ukVoice) utter.voice = ukVoice;
+      utter.pitch = 0.95;
+      utter.rate = 1.03;
+
+      utter.onstart = () => { reactor.classList.add('active'); coreStatus.innerText = 'SPEAKING'; };
+      utter.onend = () => { reactor.classList.remove('active'); coreStatus.innerText = 'STANDBY'; };
+      window.speechSynthesis.speak(utter);
+    }
+
+    async function handleInput() {
+      const input = document.getElementById('cmdInput');
+      const query = input.value.trim();
+      if (!query) return;
+      input.value = '';
+      appendMsg('user', query);
+
+      const lower = query.toLowerCase();
+
+      // Instant Local Commands (Zero API needed)
+      if (lower.includes('time')) {
+        const reply = `The current time is ${new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}.`;
+        appendMsg('jarvis', reply); speak(reply); return;
+      }
+      if (lower.includes('date')) {
+        const reply = `Today is ${new Date().toDateString()}.`;
+        appendMsg('jarvis', reply); speak(reply); return;
+      }
+      if (lower.startsWith('open ')) {
+        const site = lower.replace('open ', '').trim();
+        if (!site) {
+          appendMsg('jarvis', 'Specify a site to open, for example: open YouTube.');
+          return;
+        }
+        const host = site.includes('.') ? site : `www.${site}.com`;
+        const url = new URL(`https://${host}`).href;
+        window.open(url, '_blank', 'noopener,noreferrer');
+        const reply = `Opening ${site} in a new module, Rohit.`;
+        appendMsg('jarvis', reply); speak(reply); return;
+      }
+
+      // Gemini AI Brain
+      let key = apiInput.value.trim();
+      if (!key) {
+        try {
+          key = localStorage.getItem('1a_gemini_key') || '';
+        } catch (e) {}
+      }
+      if (!key) {
+        const reply = 'No Gemini API key detected. Paste a free key from aistudio.google.com above to unlock full conversational intelligence.';
+        appendMsg('jarvis', reply); speak(reply); return;
+      }
+
+      coreStatus.innerText = 'PROCESSING...';
+      reactor.classList.add('active');
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: "You are J.A.R.V.I.S. (1A Edition), Rohit's loyal, sharp, British-styled AI assistant. Keep answers concise, tactical, helpful, and natural for voice readout." }]
+            },
+            contents: [{ parts: [{ text: query }] }]
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data?.error?.message || `Gemini returned HTTP ${res.status}.`);
+        }
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Unable to parse response from core servers.';
+        appendMsg('jarvis', reply);
+        speak(reply);
+      } catch (err) {
+        appendMsg('jarvis', `Gemini request failed: ${err.message || 'Check your connection and API key.'}`);
+      } finally {
+        reactor.classList.remove('active');
+        coreStatus.innerText = 'STANDBY';
+      }
+    }
+
+    function startVoice() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        appendMsg('jarvis', 'Speech recognition is not supported in this browser. Use Chrome or Edge.');
+        return;
+      }
+      const rec = new SpeechRec();
+      rec.lang = 'en-IN';
+      rec.onstart = () => { coreStatus.innerText = 'LISTENING...'; reactor.classList.add('active'); };
+      rec.onresult = (e) => {
+        document.getElementById('cmdInput').value = e.results[0][0].transcript;
+        handleInput();
+      };
+      rec.onerror = (event) => {
+        coreStatus.innerText = 'STANDBY';
+        reactor.classList.remove('active');
+        appendMsg('jarvis', `Speech recognition error: ${event.error || 'Unable to start recognition.'}`);
+      };
+      rec.onend = () => {
+        if (coreStatus.innerText === 'LISTENING...') {
+          coreStatus.innerText = 'STANDBY';
+          reactor.classList.remove('active');
+        }
+      };
+      try {
+        rec.start();
+      } catch (err) {
+        coreStatus.innerText = 'STANDBY';
+        reactor.classList.remove('active');
+        appendMsg('jarvis', 'Unable to start speech recognition. Check microphone permissions and try again.');
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09090b">
+  <meta name="description" content="A free, private PDF toolkit. Merge, split, convert, edit, and inspect PDFs directly in your browser.">
+  <title>1A.PDF — Private PDF Toolkit</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #09090b; color: #e4e4e7; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    ::selection { background: #e4e4e7; color: #09090b; }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 99px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .drop-active { border-color: #e4e4e7 !important; background: #ffffff0d !important; }
+    .tool-card { min-height: 152px; }
+    .focus-ring:focus-visible { outline: 2px solid #e4e4e7; outline-offset: 3px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+  <header class="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/90 backdrop-blur">
+    <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+      <div class="flex items-center gap-3">
+      <button id="sidebarToggle" class="rounded-lg border border-zinc-800 bg-zinc-900 p-2 text-sm lg:hidden focus-ring" aria-label="Open tools menu">☰</button>
+      <a href="#" id="homeLink" class="flex items-center gap-3 rounded-lg focus-ring" aria-label="1A.PDF home">
+        <span class="mono flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-200 text-sm font-bold text-zinc-950">1A</span>
+        <span>
+          <span class="flex items-center gap-2 text-sm font-semibold">1A.PDF <span class="mono rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-zinc-400">Local</span></span>
+          <span class="hidden text-[11px] text-zinc-500 sm:block">Your documents stay on your device.</span>
+        </span>
+      </a>
+      </div>
+      <div class="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-400">
+        <span id="readyDot" class="h-2 w-2 rounded-full bg-amber-400"></span>
+        <span id="readyText">Loading PDF engine</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="mx-auto flex w-full max-w-7xl flex-1">
+    <aside id="sidebar" class="fixed inset-y-16 left-0 z-20 w-72 -translate-x-full overflow-y-auto border-r border-zinc-800 bg-zinc-950 p-4 transition-transform lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] lg:translate-x-0">
+      <label class="sr-only" for="search">Search PDF tools</label>
+      <input id="search" type="search" placeholder="Search 17 PDF tools..." class="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-sm placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none">
+      <nav id="toolNav" class="mt-5 space-y-5" aria-label="PDF tools"></nav>
+    </aside>
+    <div id="backdrop" class="fixed inset-0 z-10 hidden bg-black/60 lg:hidden"></div>
+    <main class="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
+      <div id="notice" class="mb-5 hidden rounded-xl border px-4 py-3" role="status" aria-live="polite"></div>
+      <section id="home">
+        <div class="rounded-2xl border border-zinc-800 bg-zinc-900 p-6 sm:p-9">
+          <p class="mono text-[11px] uppercase tracking-[.2em] text-zinc-500">Obsidian &amp; Platinum Edition</p>
+          <div class="mt-3 flex flex-col justify-between gap-6 md:flex-row md:items-end">
+            <div class="max-w-2xl">
+              <h1 class="text-2xl font-semibold tracking-tight sm:text-4xl">PDF work, without the detour.</h1>
+              <p class="mt-3 max-w-xl text-sm leading-6 text-zinc-400">Merge, split, convert, and fine-tune documents in a few clicks. Your files are processed in this browser and are never uploaded to a server.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button data-open="merge" class="rounded-xl bg-zinc-200 px-4 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-white focus-ring">Merge PDFs</button>
+              <button data-open="watermark" class="rounded-xl border border-zinc-700 px-4 py-2.5 text-sm font-medium hover:bg-zinc-800 focus-ring">Add watermark</button>
+            </div>
+          </div>
+        </div>
+        <div id="toolGrid" class="mt-9 space-y-9"></div>
+      </section>
+
+      <section id="workspace" class="hidden">
+        <button id="backButton" class="mono mb-5 text-xs text-zinc-500 hover:text-zinc-200 focus-ring">← All tools</button>
+        <div class="mb-6 border-b border-zinc-800 pb-5">
+          <div class="flex flex-wrap items-center gap-3">
+            <h2 id="toolTitle" class="text-2xl font-semibold tracking-tight"></h2>
+            <span id="toolCategory" class="mono rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[11px] text-zinc-400"></span>
+          </div>
+          <p id="toolDescription" class="mt-1 text-sm text-zinc-400"></p>
+        </div>
+        <div class="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          <div class="space-y-5 xl:col-span-8">
+            <div id="dropzone" class="rounded-2xl border border-dashed border-zinc-700 bg-zinc-900 p-7 text-center transition-colors hover:border-zinc-500">
+              <input id="fileInput" type="file" class="sr-only">
+              <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-950 text-xl" aria-hidden="true">↑</div>
+              <p id="dropTitle" class="text-sm font-medium">Drop a file here, or browse</p>
+              <p class="mt-1 text-xs text-zinc-500">Files are read locally in your browser.</p>
+              <button id="browseButton" class="mt-4 rounded-lg border border-zinc-700 px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-800 focus-ring">Choose files</button>
+            </div>
+            <div id="filePanel" class="hidden rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
+              <div class="mb-3 flex items-center justify-between">
+                <span class="mono text-[11px] uppercase tracking-wider text-zinc-500">Selected files (<span id="fileCount">0</span>)</span>
+                <button id="clearFiles" class="text-xs text-zinc-500 hover:text-white focus-ring">Clear all</button>
+              </div>
+              <div id="fileList" class="space-y-2"></div>
+            </div>
+            <div class="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 sm:p-6">
+              <h3 class="border-b border-zinc-800 pb-3 text-sm font-semibold">Configuration</h3>
+              <div id="options" class="space-y-4 pt-4"></div>
+            </div>
+          </div>
+          <div class="xl:col-span-4">
+            <div class="space-y-5 rounded-2xl border border-zinc-800 bg-zinc-900 p-5 sm:sticky sm:top-24 sm:p-6">
+              <div id="filenameGroup">
+                <label for="filename" class="mono mb-2 block text-[11px] uppercase tracking-wider text-zinc-500">Output filename</label>
+                <input id="filename" class="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm focus:border-zinc-500 focus:outline-none">
+              </div>
+              <button id="runButton" class="w-full rounded-xl bg-zinc-200 px-4 py-3 text-sm font-semibold text-zinc-950 hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 focus-ring">Generate &amp; download</button>
+              <pre id="result" class="hidden max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-zinc-800 bg-zinc-950 p-4 text-xs leading-5 text-zinc-300"></pre>
+              <div class="flex justify-between border-t border-zinc-800 pt-3 text-[10px] text-zinc-500">
+                <span>Privacy: local processing</span><span id="toolId" class="mono"></span>
+              </div>
+              <div id="downloadPanel" class="hidden rounded-xl border border-zinc-700 p-3">
+                <p id="downloadName" class="truncate text-xs font-medium"></p>
+                <a id="downloadLink" class="mt-2 inline-flex rounded-lg bg-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-950 hover:bg-white focus-ring" download>Save file</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <footer class="border-t border-zinc-800 px-4 py-4 text-center text-[11px] text-zinc-500">1A.PDF · Browser-side PDF tools · No document uploads · No sign-up</footer>
+
+  <script>
+    const categories = [
+      { id: 'organize', name: 'Organize & Arrange' },
+      { id: 'convert', name: 'Convert & Create' },
+      { id: 'optimize', name: 'Optimize & Print' },
+      { id: 'edit', name: 'Edit & Customize' },
+      { id: 'security', name: 'Security & Info' }
+    ];
+    const tools = [
+      { id: 'merge', category: 'organize', title: 'Merge PDFs', desc: 'Combine multiple PDFs in your chosen order.', accept: '.pdf', multiple: true, suffix: '-merged.pdf' },
+      { id: 'split', category: 'organize', title: 'Split / Extract Pages', desc: 'Extract page numbers or ranges into a new PDF.', accept: '.pdf', suffix: '-extracted.pdf' },
+      { id: 'rotate', category: 'organize', title: 'Rotate Pages', desc: 'Rotate all or selected pages by 90°, 180°, or 270°.', accept: '.pdf', suffix: '-rotated.pdf' },
+      { id: 'delete', category: 'organize', title: 'Delete Pages', desc: 'Remove pages by number or range.', accept: '.pdf', suffix: '-trimmed.pdf' },
+      { id: 'reorder', category: 'organize', title: 'Reorder Pages', desc: 'Set a custom page sequence, such as 3, 1, 2.', accept: '.pdf', suffix: '-reordered.pdf' },
+      { id: 'img2pdf', category: 'convert', title: 'Images to PDF', desc: 'Turn JPG and PNG images into a PDF.', accept: 'image/png,image/jpeg,.jpg,.jpeg,.png', multiple: true, suffix: '-images.pdf' },
+      { id: 'txt2pdf', category: 'convert', title: 'Text to PDF', desc: 'Create a paginated PDF from your notes.', noFile: true, suffix: 'notes.pdf' },
+      { id: 'info', category: 'convert', title: 'PDF Info / Metadata Viewer', desc: 'Inspect document properties and page count.', accept: '.pdf', inspect: true },
+      { id: 'pagenums', category: 'optimize', title: 'Add Page Numbers', desc: 'Add page numbers to every page.', accept: '.pdf', suffix: '-numbered.pdf' },
+      { id: 'margin', category: 'optimize', title: 'Add Margin / Padding', desc: 'Scale page content inward for print margins.', accept: '.pdf', suffix: '-margined.pdf' },
+      { id: 'resize', category: 'optimize', title: 'Resize Page Size', desc: 'Fit pages to A4 or US Letter.', accept: '.pdf', suffix: '-resized.pdf' },
+      { id: 'watermark', category: 'edit', title: 'Add Text Watermark', desc: 'Overlay text with custom opacity, angle, and color.', accept: '.pdf', suffix: '-watermarked.pdf' },
+      { id: 'headerfooter', category: 'edit', title: 'Add Header / Footer', desc: 'Place text at the top or bottom of every page.', accept: '.pdf', suffix: '-hf.pdf' },
+      { id: 'metadata', category: 'edit', title: 'Update PDF Metadata', desc: 'Set the title, author, and subject.', accept: '.pdf', suffix: '-meta.pdf' },
+      { id: 'flatten', category: 'security', title: 'Flatten Form Fields', desc: 'Flatten interactive form fields into page content.', accept: '.pdf', suffix: '-flattened.pdf' },
+      { id: 'dimensions', category: 'security', title: 'Inspect Page Dimensions', desc: 'Show page sizes in points, inches, and millimeters.', accept: '.pdf', inspect: true },
+      { id: 'estimator', category: 'security', title: 'Quick Byte-Size Estimator', desc: 'View file size, page average, and email estimate.', accept: '.pdf', inspect: true }
+    ];
+    const state = { tool: null, files: [], objectUrl: null };
+    const $ = id => document.getElementById(id);
+    const inputClass = 'w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 focus:border-zinc-500 focus:outline-none';
+    const labelClass = 'mb-1.5 block text-[11px] uppercase tracking-wider text-zinc-500';
+
+    function renderTools(filter = '') {
+      $('toolNav').replaceChildren();
+      $('toolGrid').replaceChildren();
+      categories.forEach(category => {
+        const matches = tools.filter(tool => tool.category === category.id &&
+          `${tool.title} ${tool.desc}`.toLowerCase().includes(filter));
+        if (!matches.length) return;
+        const navGroup = document.createElement('div');
+        const navTitle = document.createElement('p');
+        navTitle.className = 'mono mb-2 px-2 text-[10px] uppercase tracking-wider text-zinc-500';
+        navTitle.textContent = category.name;
+        navGroup.append(navTitle);
+        const navItems = document.createElement('div');
+        navItems.className = 'space-y-1';
+        const gridGroup = document.createElement('section');
+        gridGroup.className = 'space-y-3';
+        const heading = document.createElement('h2');
+        heading.className = 'mono border-b border-zinc-800 pb-2 text-xs uppercase tracking-wider text-zinc-500';
+        heading.textContent = category.name;
+        gridGroup.append(heading);
+        const cards = document.createElement('div');
+        cards.className = 'grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3';
+        matches.forEach(tool => {
+          const navButton = document.createElement('button');
+          navButton.className = 'w-full rounded-lg px-3 py-2 text-left text-xs text-zinc-300 hover:bg-zinc-900 focus-ring';
+          navButton.textContent = tool.title;
+          navButton.addEventListener('click', () => openTool(tool.id));
+          navItems.append(navButton);
+          const card = document.createElement('button');
+          card.className = 'tool-card rounded-2xl border border-zinc-800 bg-zinc-900 p-5 text-left transition hover:border-zinc-600 hover:bg-zinc-800 focus-ring';
+          const title = document.createElement('span');
+          title.className = 'block text-sm font-semibold';
+          title.textContent = tool.title;
+          const desc = document.createElement('span');
+          desc.className = 'mt-2 block text-xs leading-5 text-zinc-400';
+          desc.textContent = tool.desc;
+          const action = document.createElement('span');
+          action.className = 'mono mt-5 block text-[10px] text-zinc-500';
+          action.textContent = 'Open tool →';
+          card.append(title, desc, action);
+          card.addEventListener('click', () => openTool(tool.id));
+          cards.append(card);
+        });
+        navGroup.append(navItems);
+        gridGroup.append(cards);
+        $('toolNav').append(navGroup);
+        $('toolGrid').append(gridGroup);
+      });
+    }
+
+    function openTool(id) {
+      state.tool = tools.find(tool => tool.id === id);
+      if (!state.tool) return;
+      state.files = [];
+      $('home').classList.add('hidden');
+      $('workspace').classList.remove('hidden');
+      $('toolTitle').textContent = state.tool.title;
+      $('toolCategory').textContent = categories.find(c => c.id === state.tool.category).name;
+      $('toolDescription').textContent = state.tool.desc;
+      $('toolId').textContent = `tool: ${id}`;
+      $('filenameGroup').classList.toggle('hidden', Boolean(state.tool.inspect));
+      $('runButton').textContent = state.tool.inspect ? 'Run inspection' : 'Generate & download';
+      $('fileInput').accept = state.tool.accept || '';
+      $('fileInput').multiple = Boolean(state.tool.multiple);
+      $('dropzone').classList.toggle('hidden', Boolean(state.tool.noFile));
+      $('dropTitle').textContent = id === 'img2pdf' ? 'Drop JPG or PNG images here' : state.tool.multiple ? 'Drop multiple PDF files here' : 'Drop a PDF here, or browse';
+      $('filename').value = `document${state.tool.suffix || '.pdf'}`;
+      $('result').classList.add('hidden');
+      $('downloadPanel').classList.add('hidden');
+      hideNotice();
+      renderOptions(id);
+      renderFiles();
+      closeSidebar();
+    }
+
+    function field(label, id, type = 'text', value = '', extra = '') {
+      return `<div><label class="${labelClass}" for="${id}">${label}</label><input id="${id}" type="${type}" value="${value}" class="${inputClass}" ${extra}></div>`;
+    }
+    function selectField(label, id, choices) {
+      return `<div><label class="${labelClass}" for="${id}">${label}</label><select id="${id}" class="${inputClass}">${choices.map(([value, name]) => `<option value="${value}">${name}</option>`).join('')}</select></div>`;
+    }
+    function renderOptions(id) {
+      let html = '';
+      if (id === 'merge') html = '<p class="text-xs leading-5 text-zinc-400">Upload at least two PDFs. Use the arrows to arrange them before merging.</p>';
+      if (id === 'split') html = field('Pages to extract', 'pages', 'text', '1', 'placeholder="e.g. 1-3, 5"') + '<p class="text-[11px] text-zinc-500">Use 1-indexed page numbers or ranges separated by commas.</p>';
+      if (id === 'rotate') html = selectField('Rotation angle', 'angle', [['90', '90° clockwise'], ['180', '180°'], ['270', '270° clockwise']]) + field('Pages (optional)', 'pages', 'text', '', 'placeholder="All pages"');
+      if (id === 'delete') html = field('Pages to delete', 'pages', 'text', '1', 'placeholder="e.g. 2, 4-5"');
+      if (id === 'reorder') html = field('New page order', 'order', 'text', '', 'placeholder="e.g. 3, 1, 2"');
+      if (id === 'img2pdf') html = selectField('Page layout', 'fit', [['fit', 'Fit to A4 with margins'], ['original', 'Match image dimensions']]);
+      if (id === 'txt2pdf') html = field('Font size (pt)', 'fontSize', 'number', '12', 'min="8" max="36"') + selectField('Page size', 'pageSize', [['A4', 'A4'], ['Letter', 'US Letter']]) + `<div><label class="${labelClass}" for="textContent">Document text</label><textarea id="textContent" rows="9" class="${inputClass} mono" placeholder="Paste or type your text..."></textarea></div>`;
+      if (id === 'pagenums') html = selectField('Format', 'format', [['pageof', 'Page 1 of N'], ['slash', '1 / N'], ['simple', '1']]) + field('Font size (pt)', 'fontSize', 'number', '10', 'min="7" max="24"');
+      if (id === 'margin') html = field('Margin padding (pt)', 'margin', 'number', '36', 'min="1" max="150"') + '<p class="text-[11px] text-zinc-500">36 pt is half an inch.</p>';
+      if (id === 'resize') html = selectField('Target page size', 'targetSize', [['A4', 'A4'], ['Letter', 'US Letter']]);
+      if (id === 'watermark') html = field('Watermark text', 'wmText', 'text', 'CONFIDENTIAL') + field('Opacity', 'opacity', 'number', '0.22', 'step="0.05" min="0.05" max="1"') + field('Angle (degrees)', 'angle', 'number', '45', 'min="-180" max="180"') + field('Text size (pt)', 'wmSize', 'number', '54', 'min="12" max="140"') + field('Color', 'wmColor', 'color', '#71717a');
+      if (id === 'headerfooter') html = field('Header text', 'header', 'text', '', 'placeholder="Optional header"') + field('Footer text', 'footer', 'text', '', 'placeholder="Optional footer"') + field('Font size (pt)', 'fontSize', 'number', '9', 'min="7" max="20"');
+      if (id === 'metadata') html = field('Title', 'metaTitle') + field('Author', 'metaAuthor') + field('Subject', 'metaSubject');
+      if (id === 'flatten') html = '<p class="text-xs leading-5 text-zinc-400">Flatten AcroForm fields (text boxes, checkboxes, and dropdowns) into page content.</p>';
+      if (['info', 'dimensions', 'estimator'].includes(id)) html = '<p class="text-xs leading-5 text-zinc-400">Choose a PDF above, then run the inspection. Results are displayed here and stay in this browser.</p>';
+      $('options').innerHTML = html;
+    }
+
+    function renderFiles() {
+      $('fileCount').textContent = state.files.length;
+      $('filePanel').classList.toggle('hidden', !state.files.length);
+      $('fileList').replaceChildren();
+      state.files.forEach((file, index) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5';
+        const details = document.createElement('div');
+        details.className = 'min-w-0';
+        const name = document.createElement('p');
+        name.className = 'truncate text-xs font-medium';
+        name.textContent = file.name;
+        const size = document.createElement('p');
+        size.className = 'mono mt-1 text-[10px] text-zinc-500';
+        size.textContent = formatBytes(file.size);
+        details.append(name, size);
+        const actions = document.createElement('div');
+        actions.className = 'flex shrink-0 gap-1';
+        if (state.tool.multiple && index > 0) actions.append(actionButton('↑', 'Move up', () => moveFile(index, -1)));
+        if (state.tool.multiple && index < state.files.length - 1) actions.append(actionButton('↓', 'Move down', () => moveFile(index, 1)));
+        actions.append(actionButton('×', 'Remove file', () => { state.files.splice(index, 1); renderFiles(); updateFilename(); }));
+        row.append(details, actions);
+        $('fileList').append(row);
+      });
+    }
+    function actionButton(text, label, action) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'rounded px-2 text-zinc-400 hover:bg-zinc-800 hover:text-white focus-ring';
+      button.textContent = text;
+      button.setAttribute('aria-label', label);
+      button.addEventListener('click', action);
+      return button;
+    }
+    function moveFile(index, direction) {
+      const target = index + direction;
+      if (target < 0 || target >= state.files.length) return;
+      [state.files[index], state.files[target]] = [state.files[target], state.files[index]];
+      renderFiles();
+    }
+    function updateFilename() {
+      if (!state.tool || state.tool.inspect || state.tool.id === 'txt2pdf') return;
+      const base = state.files[0]?.name.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '-') || 'document';
+      $('filename').value = `${base}${state.tool.suffix}`;
+    }
+    function formatBytes(bytes) {
+      if (!bytes) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+      return `${(bytes / (1024 ** index)).toFixed(index ? 2 : 0)} ${units[index]}`;
+    }
+    function showNotice(kind, title, message) {
+      const notice = $('notice');
+      notice.className = `mb-5 rounded-xl border px-4 py-3 text-sm ${kind === 'error' ? 'border-red-900 bg-red-950/40 text-red-200' : 'border-emerald-900 bg-emerald-950/30 text-emerald-200'}`;
+      notice.textContent = `${title}: ${message}`;
+    }
+    function hideNotice() { $('notice').classList.add('hidden'); }
+    function parsePageSpec(spec, count) {
+      if (!spec.trim()) return [];
+      const pages = new Set();
+      for (const part of spec.split(',')) {
+        const token = part.trim();
+        const match = token.match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+        if (!match) throw new Error(`Invalid page selection: "${token}". Use numbers and ranges such as 1-3, 5.`);
+        const first = Number(match[1]);
+        const last = Number(match[2] || match[1]);
+        if (first < 1 || last < 1 || first > count || last > count) throw new Error(`Page numbers must be between 1 and ${count}.`);
+        for (let page = Math.min(first, last); page <= Math.max(first, last); page++) pages.add(page - 1);
+      }
+      return [...pages].sort((a, b) => a - b);
+    }
+    function selectedPages(doc, value) {
+      return value.trim() ? parsePageSpec(value, doc.getPageCount()) : doc.getPageIndices();
+    }
+    function safeFilename() {
+      let name = $('filename').value.trim().replace(/[\\/:*?"<>|]/g, '-');
+      if (!name) name = 'document.pdf';
+      return name.toLowerCase().endsWith('.pdf') ? name : `${name}.pdf`;
+    }
+    function download(bytes, filename) {
+      if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
+      state.objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      $('downloadName').textContent = filename;
+      $('downloadLink').href = state.objectUrl;
+      $('downloadLink').download = filename;
+      $('downloadPanel').classList.remove('hidden');
+      const temporaryLink = document.createElement('a');
+      temporaryLink.href = state.objectUrl;
+      temporaryLink.download = filename;
+      document.body.append(temporaryLink);
+      temporaryLink.click();
+      temporaryLink.remove();
+    }
+    function resultText(text) {
+      $('result').textContent = text;
+      $('result').classList.remove('hidden');
+    }
+    function hexRgb(hex, rgb) {
+      const value = hex.replace('#', '');
+      return rgb(parseInt(value.slice(0, 2), 16) / 255, parseInt(value.slice(2, 4), 16) / 255, parseInt(value.slice(4, 6), 16) / 255);
+    }
+    async function readPdf(file) {
+      return PDFLib.PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true });
+    }
+    async function makeTextPdf() {
+      const { PDFDocument, StandardFonts, rgb } = PDFLib;
+      const text = $('textContent').value;
+      if (!text.trim()) throw new Error('Enter some text before creating a PDF.');
+      const fontSize = Number($('fontSize').value);
+      if (!Number.isFinite(fontSize) || fontSize < 8 || fontSize > 36) throw new Error('Font size must be between 8 and 36 pt.');
+      const pageSize = $('pageSize').value === 'Letter' ? [612, 792] : [595.28, 841.89];
+      const margin = 50;
+      const lineHeight = fontSize * 1.45;
+      const maxWidth = pageSize[0] - margin * 2;
+      const doc = await PDFDocument.create();
+      const font = await doc.embedFont(StandardFonts.Helvetica);
+      const lines = [];
+      text.split('\n').forEach(paragraph => {
+        let line = '';
+        for (const word of paragraph.split(/\s+/)) {
+          if (!word) continue;
+          const candidate = line ? `${line} ${word}` : word;
+          if (font.widthOfTextAtSize(candidate, fontSize) <= maxWidth) line = candidate;
+          else {
+            if (line) lines.push(line);
+            line = word;
+          }
+        }
+        lines.push(line);
+      });
+      let page = doc.addPage(pageSize);
+      let y = pageSize[1] - margin;
+      for (const line of lines) {
+        if (y < margin) { page = doc.addPage(pageSize); y = pageSize[1] - margin; }
+        if (line) page.drawText(line, { x: margin, y, size: fontSize, font, color: rgb(0.1, 0.1, 0.12) });
+        y -= lineHeight;
+      }
+      return doc;
+    }
+
+    async function executeTool() {
+      if (!state.tool) return;
+      hideNotice();
+      $('result').classList.add('hidden');
+      if (!state.tool.noFile && !state.files.length) {
+        showNotice('error', 'No file selected', 'Choose the required file before running this tool.');
+        return;
+      }
+      const button = $('runButton');
+      button.disabled = true;
+      button.textContent = 'Processing…';
+      try {
+        const { PDFDocument, StandardFonts, degrees, rgb } = PDFLib;
+        let doc;
+        let outputName = safeFilename();
+        switch (state.tool.id) {
+          case 'merge': {
+            if (state.files.length < 2) throw new Error('Choose at least two PDF files to merge.');
+            doc = await PDFDocument.create();
+            for (const file of state.files) {
+              const source = await readPdf(file);
+              (await doc.copyPages(source, source.getPageIndices())).forEach(page => doc.addPage(page));
+            }
+            break;
+          }
+          case 'split': {
+            const source = await readPdf(state.files[0]);
+            const indices = parsePageSpec($('pages').value, source.getPageCount());
+            if (!indices.length) throw new Error('Enter at least one valid page number or range.');
+            doc = await PDFDocument.create();
+            (await doc.copyPages(source, indices)).forEach(page => doc.addPage(page));
+            break;
+          }
+          case 'rotate': {
+            doc = await readPdf(state.files[0]);
+            const indices = selectedPages(doc, $('pages').value);
+            const angle = Number($('angle').value);
+            indices.forEach(index => {
+              const page = doc.getPage(index);
+              page.setRotation(degrees((page.getRotation().angle + angle) % 360));
+            });
+            break;
+          }
+          case 'delete': {
+            const source = await readPdf(state.files[0]);
+            const removed = new Set(parsePageSpec($('pages').value, source.getPageCount()));
+            const kept = source.getPageIndices().filter(index => !removed.has(index));
+            if (!kept.length) throw new Error('Cannot delete every page from the document.');
+            doc = await PDFDocument.create();
+            (await doc.copyPages(source, kept)).forEach(page => doc.addPage(page));
+            break;
+          }
+          case 'reorder': {
+            const source = await readPdf(state.files[0]);
+            const raw = $('order').value.split(',').map(value => value.trim());
+            if (!raw.length || raw.some(value => !/^\d+$/.test(value))) throw new Error('List valid page numbers separated by commas.');
+            const order = raw.map(value => Number(value) - 1);
+            if (order.some(index => index < 0 || index >= source.getPageCount())) throw new Error(`Page numbers must be between 1 and ${source.getPageCount()}.`);
+            doc = await PDFDocument.create();
+            (await doc.copyPages(source, order)).forEach(page => doc.addPage(page));
+            break;
+          }
+          case 'img2pdf': {
+            doc = await PDFDocument.create();
+            for (const file of state.files) {
+              const bytes = await file.arrayBuffer();
+              const png = file.type === 'image/png' || /\.png$/i.test(file.name);
+              const image = png ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+              if ($('fit').value === 'original') {
+                const page = doc.addPage([image.width, image.height]);
+                page.drawImage(image, { x: 0, y: 0, width: image.width, height: image.height });
+              } else {
+                const width = 595.28, height = 841.89, pad = 28;
+                const scale = Math.min((width - pad * 2) / image.width, (height - pad * 2) / image.height);
+                const w = image.width * scale, h = image.height * scale;
+                const page = doc.addPage([width, height]);
+                page.drawImage(image, { x: (width - w) / 2, y: (height - h) / 2, width: w, height: h });
+              }
+            }
+            break;
+          }
+          case 'txt2pdf': doc = await makeTextPdf(); break;
+          case 'pagenums': {
+            doc = await readPdf(state.files[0]);
+            const fontSize = Number($('fontSize').value);
+            if (!Number.isFinite(fontSize) || fontSize < 7 || fontSize > 24) throw new Error('Font size must be between 7 and 24 pt.');
+            const font = await doc.embedFont(StandardFonts.Helvetica);
+            const total = doc.getPageCount();
+            doc.getPages().forEach((page, index) => {
+              const label = $('format').value === 'pageof' ? `Page ${index + 1} of ${total}` : $('format').value === 'slash' ? `${index + 1} / ${total}` : `${index + 1}`;
+              page.drawText(label, { x: (page.getWidth() - font.widthOfTextAtSize(label, fontSize)) / 2, y: 18, size: fontSize, font, color: rgb(0.35, 0.35, 0.38) });
+            });
+            break;
+          }
+          case 'margin': {
+            const source = await readPdf(state.files[0]);
+            const pad = Number($('margin').value);
+            if (!Number.isFinite(pad) || pad <= 0 || pad >= 150) throw new Error('Margin must be between 1 and 149 pt.');
+            doc = await PDFDocument.create();
+            const embedded = await doc.embedPages(source.getPages());
+            source.getPages().forEach((sourcePage, index) => {
+              const { width, height } = sourcePage.getSize();
+              const scale = Math.min((width - pad * 2) / width, (height - pad * 2) / height);
+              if (scale <= 0) throw new Error('The selected margin is too large for a page.');
+              const page = doc.addPage([width, height]);
+              page.drawPage(embedded[index], { x: (width * (1 - scale)) / 2, y: (height * (1 - scale)) / 2, width: width * scale, height: height * scale });
+            });
+            break;
+          }
+          case 'resize': {
+            const source = await readPdf(state.files[0]);
+            const target = $('targetSize').value === 'Letter' ? [612, 792] : [595.28, 841.89];
+            doc = await PDFDocument.create();
+            const embedded = await doc.embedPages(source.getPages());
+            source.getPages().forEach((sourcePage, index) => {
+              const { width, height } = sourcePage.getSize();
+              const scale = Math.min(target[0] / width, target[1] / height);
+              const page = doc.addPage(target);
+              page.drawPage(embedded[index], { x: (target[0] - width * scale) / 2, y: (target[1] - height * scale) / 2, width: width * scale, height: height * scale });
+            });
+            break;
+          }
+          case 'watermark': {
+            doc = await readPdf(state.files[0]);
+            const text = $('wmText').value.trim();
+            const opacity = Number($('opacity').value), angle = Number($('angle').value), size = Number($('wmSize').value);
+            if (!text) throw new Error('Enter watermark text.');
+            if (!Number.isFinite(opacity) || opacity < 0.05 || opacity > 1 || !Number.isFinite(angle) || angle < -180 || angle > 180 || !Number.isFinite(size) || size < 12 || size > 140) throw new Error('Check the watermark opacity, angle, and size values.');
+            const font = await doc.embedFont(StandardFonts.HelveticaBold);
+            const color = hexRgb($('wmColor').value, rgb);
+            doc.getPages().forEach(page => {
+              const { width, height } = page.getSize();
+              const textWidth = font.widthOfTextAtSize(text, size);
+              page.drawText(text, { x: (width - textWidth * Math.cos(angle * Math.PI / 180)) / 2, y: height / 2 - (textWidth * Math.sin(angle * Math.PI / 180)) / 2, size, font, color, opacity, rotate: degrees(angle) });
+            });
+            break;
+          }
+          case 'headerfooter': {
+            doc = await readPdf(state.files[0]);
+            const header = $('header').value.trim(), footer = $('footer').value.trim(), size = Number($('fontSize').value);
+            if (!header && !footer) throw new Error('Enter header or footer text.');
+            if (!Number.isFinite(size) || size < 7 || size > 20) throw new Error('Font size must be between 7 and 20 pt.');
+            const font = await doc.embedFont(StandardFonts.Helvetica);
+            doc.getPages().forEach(page => {
+              const { width, height } = page.getSize();
+              if (header) page.drawText(header, { x: (width - font.widthOfTextAtSize(header, size)) / 2, y: height - 22, size, font, color: rgb(0.35, 0.35, 0.38) });
+              if (footer) page.drawText(footer, { x: (width - font.widthOfTextAtSize(footer, size)) / 2, y: 16, size, font, color: rgb(0.35, 0.35, 0.38) });
+            });
+            break;
+          }
+          case 'metadata': {
+            doc = await readPdf(state.files[0]);
+            const title = $('metaTitle').value.trim(), author = $('metaAuthor').value.trim(), subject = $('metaSubject').value.trim();
+            if (title) doc.setTitle(title);
+            if (author) doc.setAuthor(author);
+            if (subject) doc.setSubject(subject);
+            break;
+          }
+          case 'flatten': {
+            doc = await readPdf(state.files[0]);
+            doc.getForm().flatten();
+            break;
+          }
+          case 'info': {
+            const file = state.files[0], pdf = await readPdf(file);
+            resultText([`File:     ${file.name}`, `Size:     ${formatBytes(file.size)}`, `Pages:    ${pdf.getPageCount()}`, `Title:    ${pdf.getTitle() || '(none)'}`, `Author:   ${pdf.getAuthor() || '(none)'}`, `Subject:  ${pdf.getSubject() || '(none)'}`, `Creator:  ${pdf.getCreator() || '(none)'}`, `Producer: ${pdf.getProducer() || '(none)'}`].join('\n'));
+            showNotice('success', 'Inspection complete', 'Document metadata was read locally.');
+            return;
+          }
+          case 'dimensions': {
+            const pdf = await readPdf(state.files[0]);
+            resultText(pdf.getPages().map((page, index) => {
+              const { width, height } = page.getSize();
+              return `Page ${index + 1}: ${width.toFixed(1)} × ${height.toFixed(1)} pt | ${(width / 72).toFixed(2)} × ${(height / 72).toFixed(2)} in | ${(width * 0.352778).toFixed(1)} × ${(height * 0.352778).toFixed(1)} mm`;
+            }).join('\n'));
+            showNotice('success', 'Inspection complete', `Measured ${pdf.getPageCount()} page(s).`);
+            return;
+          }
+          case 'estimator': {
+            const file = state.files[0], pdf = await readPdf(file), size = file.size;
+            resultText([`Total bytes:  ${size.toLocaleString()} B`, `Formatted:    ${formatBytes(size)}`, `Page count:   ${pdf.getPageCount()}`, `Average/page: ${formatBytes(size / Math.max(pdf.getPageCount(), 1))}`, `Email ready:  ${size <= 25 * 1024 * 1024 ? 'Yes (under 25 MB)' : 'Large (may exceed email limits)'}`].join('\n'));
+            showNotice('success', 'Estimate complete', 'File size details were calculated locally.');
+            return;
+          }
+          default: throw new Error('This tool is not available.');
+        }
+        download(await doc.save(), outputName);
+        showNotice('success', 'Done', `${state.tool.title} completed successfully.`);
+      } catch (error) {
+        console.error(error);
+        showNotice('error', 'Could not process file', error instanceof Error ? error.message : 'An unexpected error occurred.');
+      } finally {
+        button.disabled = false;
+        button.textContent = state.tool?.inspect ? 'Run inspection' : 'Generate & download';
+      }
+    }
+
+    function closeSidebar() {
+      $('sidebar').classList.add('-translate-x-full');
+      $('backdrop').classList.add('hidden');
+    }
+    function addFiles(fileList) {
+      if (!state.tool || !fileList.length) return;
+      const accepted = [...fileList].filter(file => state.tool.id === 'img2pdf'
+        ? ['image/png', 'image/jpeg'].includes(file.type) || /\.(png|jpe?g)$/i.test(file.name)
+        : file.type === 'application/pdf' || /\.pdf$/i.test(file.name));
+      if (accepted.length !== fileList.length) showNotice('error', 'Unsupported file', 'Choose PDF files, or JPG/PNG images for Images to PDF.');
+      state.files = state.tool.multiple ? [...state.files, ...accepted] : accepted.slice(0, 1);
+      if (state.tool.id === 'merge' || state.tool.id === 'img2pdf') state.files = state.files.filter((file, index, all) => all.indexOf(file) === index);
+      renderFiles();
+      updateFilename();
+    }
+    function init() {
+      renderTools();
+      $('readyDot').classList.replace('bg-amber-400', 'bg-emerald-400');
+      $('readyText').textContent = 'PDF engine ready';
+      $('search').addEventListener('input', event => renderTools(event.target.value.trim().toLowerCase()));
+      document.querySelectorAll('[data-open]').forEach(button => button.addEventListener('click', () => openTool(button.dataset.open)));
+      $('homeLink').addEventListener('click', event => {
+        event.preventDefault();
+        $('workspace').classList.add('hidden');
+        $('home').classList.remove('hidden');
+        closeSidebar();
+      });
+      $('backButton').addEventListener('click', () => {
+        $('workspace').classList.add('hidden');
+        $('home').classList.remove('hidden');
+      });
+      $('browseButton').addEventListener('click', () => $('fileInput').click());
+      $('fileInput').addEventListener('change', event => {
+        addFiles(event.target.files);
+        event.target.value = '';
+      });
+      $('clearFiles').addEventListener('click', () => { state.files = []; renderFiles(); updateFilename(); });
+      $('runButton').addEventListener('click', executeTool);
+      $('backdrop').addEventListener('click', closeSidebar);
+      $('sidebarToggle').addEventListener('click', () => {
+        $('sidebar').classList.remove('-translate-x-full');
+        $('backdrop').classList.remove('hidden');
+      });
+      $('dropzone').addEventListener('dragover', event => { event.preventDefault(); $('dropzone').classList.add('drop-active'); });
+      ['dragleave', 'drop'].forEach(type => $('dropzone').addEventListener(type, event => {
+        event.preventDefault();
+        $('dropzone').classList.remove('drop-active');
+      }));
+      $('dropzone').addEventListener('drop', event => addFiles(event.dataTransfer.files));
+      $('dropzone').addEventListener('click', event => {
+        if (event.target !== $('browseButton') && event.target !== $('fileInput')) $('fileInput').click();
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') closeSidebar();
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+          event.preventDefault();
+          $('search').focus();
+        }
+      });
+      if (!window.PDFLib) {
+        $('readyDot').classList.replace('bg-emerald-400', 'bg-red-400');
+        $('readyText').textContent = 'PDF engine unavailable';
+        $('runButton').disabled = true;
+        showNotice('error', 'PDF engine unavailable', 'Refresh the page or check your connection to load pdf-lib.');
+      }
+    }
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>

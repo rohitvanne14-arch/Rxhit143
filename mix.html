@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>1A.MIX — Video + Audio Volume Mixer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: {
+              bg: '#09090B',
+              card: '#121215',
+              elevated: '#18181C',
+              border: '#27272A',
+              muted: '#3F3F46',
+            },
+            platinum: {
+              DEFAULT: '#F4F4F5',
+              dim: '#A1A1AA',
+              sub: '#71717A',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background-color: #09090B;
+      color: #F4F4F5;
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 9999px;
+      background: #27272A;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #F4F4F5;
+      border: 2px solid #09090B;
+      box-shadow: 0 0 0 1px rgba(244,244,245,0.25), 0 3px 8px rgba(0,0,0,0.65);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background: #FFFFFF;
+    }
+    input[type="range"].studio-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #F4F4F5;
+      border: 2px solid #09090B;
+      box-shadow: 0 0 0 1px rgba(244,244,245,0.25), 0 3px 8px rgba(0,0,0,0.65);
+    }
+    input[type="range"].studio-slider:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .dropzone-active {
+      border-color: #F4F4F5 !important;
+      background-color: #18181C !important;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #09090B; }
+    ::-webkit-scrollbar-thumb { background: #27272A; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3F3F46; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-obsidian-bg text-platinum">
+
+  <!-- Hidden File Inputs & Synced Audio Element -->
+  <input id="videoFileInput" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" class="hidden" />
+  <input id="audioFileInput" type="file" accept="audio/mpeg,audio/wav,audio/mp4,audio/x-m4a,audio/ogg,audio/*" class="hidden" />
+  <audio id="audioElement" preload="auto" crossorigin="anonymous" class="hidden"></audio>
+
+  <!-- Toast Notification Stack -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- HEADER -->
+  <header class="sticky top-0 z-30 bg-obsidian-bg/90 backdrop-blur-md border-b border-obsidian-border">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="h-9 px-3 rounded-lg bg-platinum text-obsidian-bg font-extrabold text-sm tracking-tight flex items-center justify-center shrink-0 shadow-lg shadow-black/50">
+          1A.MIX
+        </div>
+        <div class="flex flex-col min-w-0">
+          <span class="text-xs sm:text-sm font-semibold text-platinum truncate">Video + Audio Volume Mixer</span>
+          <span class="text-[10px] font-mono tracking-wider text-platinum-sub uppercase truncate">
+            Client-Side • No Watermark • Private
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <a href="./index.html" class="px-3 py-2 rounded-lg bg-obsidian-card hover:bg-obsidian-elevated border border-obsidian-border text-xs font-medium text-platinum transition">1A.PDF</a>
+        <button id="resetBtn" type="button" class="px-3.5 py-2 rounded-lg bg-obsidian-card hover:bg-obsidian-elevated border border-obsidian-border hover:border-obsidian-muted text-xs font-medium text-platinum transition flex items-center gap-1.5 shrink-0 cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-platinum-dim" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          Reset
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+
+    <!-- 1. DUAL DRAG-AND-DROP UPLOADERS -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <!-- Video Uploader -->
+      <div id="videoDropzone" role="button" tabindex="0" class="group rounded-2xl bg-obsidian-card border border-dashed border-obsidian-border hover:border-platinum-dim p-4 transition-all cursor-pointer flex items-center gap-4">
+        <div class="w-11 h-11 rounded-xl bg-obsidian-elevated border border-obsidian-border flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-platinum" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold text-platinum">Video File</h2>
+            <div class="flex items-center gap-1.5">
+              <span id="videoStatusBadge" class="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-obsidian-elevated border border-obsidian-border text-platinum-dim">Required</span>
+              <button id="replaceVideoBtn" type="button" class="hidden px-2 py-0.5 rounded-md bg-obsidian-elevated hover:bg-obsidian-border border border-obsidian-border text-[10px] text-platinum-dim hover:text-platinum transition cursor-pointer">Replace</button>
+              <button id="removeVideoBtn" type="button" class="hidden px-2 py-0.5 rounded-md bg-obsidian-elevated hover:bg-red-500/20 border border-obsidian-border hover:border-red-500/40 text-[10px] text-platinum-dim hover:text-red-300 transition cursor-pointer">Remove</button>
+            </div>
+          </div>
+          <p id="videoMetaText" class="text-xs text-platinum-dim mt-0.5 truncate">Drag &amp; drop or click • MP4, WebM, MOV</p>
+          <p id="videoSubMeta" class="text-[11px] font-mono text-platinum-sub mt-0.5 hidden"></p>
+        </div>
+      </div>
+
+      <!-- Audio Uploader -->
+      <div id="audioDropzone" role="button" tabindex="0" class="group rounded-2xl bg-obsidian-card border border-dashed border-obsidian-border hover:border-platinum-dim p-4 transition-all cursor-pointer flex items-center gap-4">
+        <div class="w-11 h-11 rounded-xl bg-obsidian-elevated border border-obsidian-border flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-platinum" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+          </svg>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold text-platinum">Audio File</h2>
+            <div class="flex items-center gap-1.5">
+              <span id="audioStatusBadge" class="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-obsidian-elevated border border-obsidian-border text-platinum-dim">Optional</span>
+              <button id="replaceAudioBtn" type="button" class="hidden px-2 py-0.5 rounded-md bg-obsidian-elevated hover:bg-obsidian-border border border-obsidian-border text-[10px] text-platinum-dim hover:text-platinum transition cursor-pointer">Replace</button>
+              <button id="removeAudioBtn" type="button" class="hidden px-2 py-0.5 rounded-md bg-obsidian-elevated hover:bg-red-500/20 border border-obsidian-border hover:border-red-500/40 text-[10px] text-platinum-dim hover:text-red-300 transition cursor-pointer">Remove</button>
+            </div>
+          </div>
+          <p id="audioMetaText" class="text-xs text-platinum-dim mt-0.5 truncate">Drag &amp; drop or click • MP3, WAV, M4A, OGG</p>
+          <p id="audioSubMeta" class="text-[11px] font-mono text-platinum-sub mt-0.5 hidden"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. LIVE SYNCED PREVIEW PLAYER -->
+    <section class="rounded-2xl bg-obsidian-card border border-obsidian-border overflow-hidden shadow-2xl shadow-black/50">
+      <div class="relative w-full aspect-video max-h-[460px] bg-[#050506] flex items-center justify-center overflow-hidden">
+        <video id="videoPlayer" playsinline preload="metadata" crossorigin="anonymous" class="max-w-full max-h-full w-full h-full object-contain hidden"></video>
+
+        <div id="previewStatusBadge" class="hidden absolute top-3 left-3 px-2.5 py-1 rounded-full bg-obsidian-bg/80 backdrop-blur border border-obsidian-border text-[10px] font-mono text-platinum flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span id="previewStatusText">Video Audio Only</span>
+        </div>
+
+        <div id="playerEmptyState" class="flex flex-col items-center justify-center text-center px-6 py-10">
+          <div class="w-14 h-14 rounded-2xl bg-obsidian-card border border-obsidian-border flex items-center justify-center mb-3">
+            <svg class="w-7 h-7 text-platinum-sub" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <p class="text-sm font-medium text-platinum">Drop a video to start mixing</p>
+          <p class="text-xs text-platinum-sub mt-1">All decoding, GainNode mixing &amp; exporting runs locally in your browser.</p>
+        </div>
+      </div>
+
+      <!-- Transport Bar -->
+      <div class="px-4 py-3 bg-obsidian-card border-t border-obsidian-border flex flex-col sm:flex-row sm:items-center gap-3">
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="playPauseBtn" type="button" disabled class="w-10 h-10 rounded-full bg-platinum hover:bg-white disabled:opacity-35 disabled:cursor-not-allowed text-obsidian-bg flex items-center justify-center transition shadow cursor-pointer" title="Play / Pause">
+            <svg id="playIcon" class="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="pauseIcon" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+          </button>
+          <button id="loopVideoBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-obsidian-elevated hover:bg-obsidian-border border border-obsidian-border text-[11px] font-medium text-platinum-dim transition cursor-pointer">
+            Loop
+          </button>
+        </div>
+
+        <div class="flex-1 flex items-center gap-3 min-w-0">
+          <span id="currentTimeText" class="text-[11px] font-mono text-platinum w-12 text-right shrink-0">00:00</span>
+          <input id="seekSlider" type="range" min="0" max="100" step="0.01" value="0" disabled class="studio-slider flex-1" />
+          <span id="durationText" class="text-[11px] font-mono text-platinum-sub w-12 shrink-0">00:00</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. VOLUME MIXER CONTROLS (0% - 200%) -->
+    <section class="rounded-2xl bg-obsidian-card border border-obsidian-border p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="text-sm font-semibold text-platinum">Volume Mixer (0% – 200%)</h3>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" data-v="100" data-a="0" class="mix-preset px-2.5 py-1 rounded-lg bg-obsidian-elevated hover:bg-obsidian-border border border-obsidian-border text-[11px] font-medium text-platinum-dim hover:text-platinum transition cursor-pointer">Video Only</button>
+          <button type="button" data-v="0" data-a="100" class="mix-preset px-2.5 py-1 rounded-lg bg-obsidian-elevated hover:bg-obsidian-border border border-obsidian-border text-[11px] font-medium text-platinum-dim hover:text-platinum transition cursor-pointer">Replace Audio</button>
+          <button type="button" data-v="100" data-a="25" class="mix-preset px-2.5 py-1 rounded-lg bg-obsidian-elevated hover:bg-obsidian-border border border-obsidian-border text-[11px] font-medium text-platinum-dim hover:text-platinum transition cursor-pointer">Background 25%</button>
+          <button type="button" data-v="100" data-a="100" class="mix-preset px-2.5 py-1 rounded-lg bg-obsidian-elevated hover:bg-obsidian-border border border-obsidian-border text-[11px] font-medium text-platinum-dim hover:text-platinum transition cursor-pointer">Balanced 100/100</button>
+          <button type="button" data-v="40" data-a="150" class="mix-preset px-2.5 py-1 rounded-lg bg-obsidian-elevated hover:bg-obsidian-border border border-obsidian-border text-[11px] font-medium text-platinum-dim hover:text-platinum transition cursor-pointer">Boost 150%</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Original Video Audio -->
+        <div class="rounded-xl bg-obsidian-elevated border border-obsidian-border p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-semibold text-platinum">Original Video Audio</div>
+              <div class="text-[11px] text-platinum-sub">Track 1 • Web Audio GainNode</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="videoVolBadge" class="font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-obsidian-card border border-obsidian-border text-platinum min-w-[56px] text-center">100%</span>
+              <button id="videoMuteBtn" type="button" class="p-2 rounded-md bg-obsidian-card hover:bg-obsidian-border border border-obsidian-border text-platinum transition cursor-pointer" title="Mute / Unmute Video Audio">
+                <svg id="videoVolIconOn" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" /></svg>
+                <svg id="videoVolIconOff" class="w-4 h-4 hidden text-red-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" /></svg>
+              </button>
+            </div>
+          </div>
+          <input id="videoVolSlider" type="range" min="0" max="200" step="1" value="100" class="studio-slider" />
+        </div>
+
+        <!-- Added Audio Track -->
+        <div class="rounded-xl bg-obsidian-elevated border border-obsidian-border p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-semibold text-platinum">Added Audio Track</div>
+              <div class="text-[11px] text-platinum-sub">Track 2 • GainNode + Fade Automation</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="audioVolBadge" class="font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-obsidian-card border border-obsidian-border text-platinum min-w-[56px] text-center">100%</span>
+              <button id="audioMuteBtn" type="button" class="p-2 rounded-md bg-obsidian-card hover:bg-obsidian-border border border-obsidian-border text-platinum transition cursor-pointer" title="Mute / Unmute Added Audio">
+                <svg id="audioVolIconOn" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" /></svg>
+                <svg id="audioVolIconOff" class="w-4 h-4 hidden text-red-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" /></svg>
+              </button>
+            </div>
+          </div>
+          <input id="audioVolSlider" type="range" min="0" max="200" step="1" value="100" class="studio-slider" />
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 & 5. WAVEFORM TIMELINE + AUDIO TRIM, OFFSET, LOOP & FADE -->
+    <section class="rounded-2xl bg-obsidian-card border border-obsidian-border p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h3 class="text-sm font-semibold text-platinum">Audio Waveform &amp; Trim</h3>
+          <span id="audioTrimDurBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-obsidian-elevated border border-obsidian-border text-platinum-dim">00:00 selected</span>
+        </div>
+
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+          <input id="loopAudioToggle" type="checkbox" class="sr-only peer" />
+          <div class="w-9 h-5 bg-obsidian-elevated rounded-full peer border border-obsidian-border peer-checked:bg-platinum relative transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-platinum-dim peer-checked:after:bg-obsidian-bg after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:after:translate-x-4"></div>
+          <span class="text-xs font-medium text-platinum-dim">Loop Audio</span>
+        </label>
+      </div>
+
+      <!-- High-DPI Waveform Canvas -->
+      <div class="relative w-full h-24 rounded-xl bg-obsidian-bg border border-obsidian-border overflow-hidden">
+        <canvas id="waveformCanvas" class="w-full h-full block"></canvas>
+        <div id="waveformEmpty" class="absolute inset-0 flex items-center justify-center text-xs text-platinum-sub pointer-events-none px-4 text-center">
+          Upload an audio track to view its waveform, trim region &amp; fade zones
+        </div>
+      </div>
+
+      <!-- Audio Controls -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div class="rounded-xl bg-obsidian-elevated border border-obsidian-border p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-platinum-dim">Audio Start (s)</span>
+            <input id="audioStartNum" type="number" min="0" step="0.1" value="0" disabled class="w-14 bg-obsidian-card border border-obsidian-border rounded px-1.5 py-0.5 text-right font-mono text-[11px] text-platinum outline-none disabled:opacity-40" />
+          </div>
+          <input id="audioStartSlider" type="range" min="0" max="100" step="0.1" value="0" disabled class="studio-slider" />
+        </div>
+
+        <div class="rounded-xl bg-obsidian-elevated border border-obsidian-border p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-platinum-dim">Audio End (s)</span>
+            <input id="audioEndNum" type="number" min="0" step="0.1" value="0" disabled class="w-14 bg-obsidian-card border border-obsidian-border rounded px-1.5 py-0.5 text-right font-mono text-[11px] text-platinum outline-none disabled:opacity-40" />
+          </div>
+          <input id="audioEndSlider" type="range" min="0" max="100" step="0.1" value="0" disabled class="studio-slider" />
+        </div>
+
+        <div class="rounded-xl bg-obsidian-elevated border border-obsidian-border p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-platinum-dim">Offset Delay (s)</span>
+            <input id="audioOffsetNum" type="number" min="0" step="0.1" value="0" disabled class="w-14 bg-obsidian-card border border-obsidian-border rounded px-1.5 py-0.5 text-right font-mono text-[11px] text-platinum outline-none disabled:opacity-40" />
+          </div>
+          <input id="audioOffsetSlider" type="range" min="0" max="60" step="0.1" value="0" disabled class="studio-slider" />
+        </div>
+
+        <div class="rounded-xl bg-obsidian-elevated border border-obsidian-border p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-platinum-dim">Fade In</span>
+            <span id="fadeInVal" class="font-mono text-platinum">0.0s</span>
+          </div>
+          <input id="fadeInSlider" type="range" min="0" max="5" step="0.1" value="0" class="studio-slider" />
+        </div>
+
+        <div class="rounded-xl bg-obsidian-elevated border border-obsidian-border p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-platinum-dim">Fade Out</span>
+            <span id="fadeOutVal" class="font-mono text-platinum">0.0s</span>
+          </div>
+          <input id="fadeOutSlider" type="range" min="0" max="5" step="0.1" value="0" class="studio-slider" />
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. VIDEO TRIM -->
+    <section class="rounded-2xl bg-obsidian-card border border-obsidian-border p-5 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-sm font-semibold text-platinum">Video Trim Range</h3>
+        <span id="videoTrimDurBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-obsidian-elevated border border-obsidian-border text-platinum-dim">00:00 duration</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="rounded-xl bg-obsidian-elevated border border-obsidian-border p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-platinum-dim">Video Start (s)</span>
+            <input id="videoStartNum" type="number" min="0" step="0.1" value="0" disabled class="w-16 bg-obsidian-card border border-obsidian-border rounded px-1.5 py-0.5 text-right font-mono text-[11px] text-platinum outline-none disabled:opacity-40" />
+          </div>
+          <input id="videoStartSlider" type="range" min="0" max="100" step="0.1" value="0" disabled class="studio-slider" />
+        </div>
+
+        <div class="rounded-xl bg-obsidian-elevated border border-obsidian-border p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-platinum-dim">Video End (s)</span>
+            <input id="videoEndNum" type="number" min="0" step="0.1" value="0" disabled class="w-16 bg-obsidian-card border border-obsidian-border rounded px-1.5 py-0.5 text-right font-mono text-[11px] text-platinum outline-none disabled:opacity-40" />
+          </div>
+          <input id="videoEndSlider" type="range" min="0" max="100" step="0.1" value="0" disabled class="studio-slider" />
+        </div>
+      </div>
+    </section>
+
+    <!-- 7 & 8. EXPORT SETTINGS & REAL-TIME EXPORT ENGINE -->
+    <section class="rounded-2xl bg-obsidian-card border border-obsidian-border p-5 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="text-sm font-semibold text-platinum">Export Settings</h3>
+        <span id="exportSummaryBadge" class="px-3 py-1 rounded-full bg-obsidian-elevated border border-obsidian-border text-[11px] font-mono text-platinum">
+          1080p • 30 fps • 00:00 • ~0.0 MB
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div>
+          <label for="outputFilename" class="block text-[11px] font-medium text-platinum-dim mb-1.5">Output Filename</label>
+          <input id="outputFilename" type="text" value="1a-mix-output" placeholder="1a-mix-output" class="w-full px-3 py-2.5 rounded-xl bg-obsidian-elevated border border-obsidian-border focus:border-platinum text-xs font-mono text-platinum outline-none" />
+        </div>
+        <div>
+          <label for="exportResolution" class="block text-[11px] font-medium text-platinum-dim mb-1.5">Resolution / Quality</label>
+          <select id="exportResolution" class="w-full px-3 py-2.5 rounded-xl bg-obsidian-elevated border border-obsidian-border focus:border-platinum text-xs font-medium text-platinum outline-none cursor-pointer">
+            <option value="original">Original (Source Size)</option>
+            <option value="1080" selected>1080p Full HD</option>
+            <option value="720">720p HD</option>
+            <option value="480">480p SD</option>
+          </select>
+        </div>
+        <div>
+          <label for="exportFps" class="block text-[11px] font-medium text-platinum-dim mb-1.5">Frame Rate</label>
+          <select id="exportFps" class="w-full px-3 py-2.5 rounded-xl bg-obsidian-elevated border border-obsidian-border focus:border-platinum text-xs font-medium text-platinum outline-none cursor-pointer">
+            <option value="24">24 fps (Cinematic)</option>
+            <option value="30" selected>30 fps (Standard)</option>
+            <option value="60">60 fps (Smooth)</option>
+          </select>
+        </div>
+        <div>
+          <label for="exportBitrate" class="block text-[11px] font-medium text-platinum-dim mb-1.5">Video Bitrate</label>
+          <select id="exportBitrate" class="w-full px-3 py-2.5 rounded-xl bg-obsidian-elevated border border-obsidian-border focus:border-platinum text-xs font-medium text-platinum outline-none cursor-pointer">
+            <option value="2500000">Low (~2.5 Mbps)</option>
+            <option value="6000000" selected>Standard (~6 Mbps)</option>
+            <option value="12000000">High (~12 Mbps)</option>
+            <option value="20000000">Ultra (~20 Mbps)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-obsidian-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <p class="text-[11px] text-platinum-sub">
+          Renders locally via offscreen Canvas + Web Audio API + MediaRecorder (`.webm`).
+        </p>
+        <button id="exportBtn" type="button" disabled class="px-6 py-2.5 rounded-xl bg-platinum hover:bg-white disabled:opacity-35 disabled:cursor-not-allowed text-obsidian-bg font-bold text-sm transition shadow-lg shadow-black/40 flex items-center justify-center gap-2 shrink-0 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+          </svg>
+          Export Mixed Video (.webm)
+        </button>
+      </div>
+
+      <!-- Export Progress Bar -->
+      <div id="exportProgressWrap" class="hidden space-y-2 pt-3 border-t border-obsidian-border">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span id="exportStatusText" class="text-platinum font-medium">Recording mixed video...</span>
+          <div class="flex items-center gap-3">
+            <span id="exportTimeText" class="font-mono text-[11px] text-platinum-dim">00:00 / 00:00</span>
+            <span id="exportPercentText" class="font-mono font-semibold text-platinum">0%</span>
+            <button id="cancelExportBtn" type="button" class="text-[11px] text-red-400 hover:text-red-300 font-medium cursor-pointer">Cancel</button>
+          </div>
+        </div>
+        <div class="w-full h-2 rounded-full bg-obsidian-elevated overflow-hidden">
+          <div id="exportProgressBar" class="h-full bg-platinum rounded-full transition-all duration-150" style="width: 0%;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. SANDBOX-SAFE EXPORT COMPLETE RESULT PANEL -->
+    <section id="exportResultPanel" class="hidden rounded-2xl bg-obsidian-card border border-emerald-500/40 p-5 space-y-4 shadow-2xl shadow-black/50">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-full bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-sm font-semibold text-platinum">Export Complete</h3>
+            <p id="exportResultMeta" class="text-[11px] font-mono text-platinum-dim">—</p>
+          </div>
+        </div>
+        <button id="dismissResultBtn" type="button" class="px-2.5 py-1 rounded-lg bg-obsidian-elevated hover:bg-obsidian-border border border-obsidian-border text-[11px] text-platinum-dim hover:text-platinum cursor-pointer">
+          Close
+        </button>
+      </div>
+
+      <div class="w-full rounded-xl bg-[#050506] border border-obsidian-border overflow-hidden max-h-[360px] flex items-center justify-center">
+        <video id="exportedPreviewVideo" controls playsinline class="w-full max-h-[360px] object-contain"></video>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <a id="manualDownloadLink" href="#" download="1a-mix-output.webm" class="px-5 py-2.5 rounded-xl bg-platinum hover:bg-white text-obsidian-bg font-bold text-xs transition flex items-center gap-2 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+          </svg>
+          Download Video
+        </a>
+        <button id="openNewTabBtn" type="button" class="px-4 py-2.5 rounded-xl bg-obsidian-elevated hover:bg-obsidian-border border border-obsidian-border text-platinum font-medium text-xs transition flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+          </svg>
+          Open in New Tab
+        </button>
+        <button id="shareVideoBtn" type="button" class="hidden px-4 py-2.5 rounded-xl bg-obsidian-elevated hover:bg-obsidian-border border border-obsidian-border text-platinum font-medium text-xs transition flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+          </svg>
+          Share / Save
+        </button>
+      </div>
+      <p class="text-[11px] text-platinum-sub">
+        Tip: If your browser preview blocks automatic downloads, click <strong>Open in New Tab</strong> (then right-click &rarr; Save video) or use <strong>Share / Save</strong> on mobile.
+      </p>
+    </section>
+
+  </main>
+
+  <script>
+    (() => {
+      // --- DOM References ---
+      const videoFileInput = document.getElementById('videoFileInput');
+      const audioFileInput = document.getElementById('audioFileInput');
+      const videoDropzone = document.getElementById('videoDropzone');
+      const audioDropzone = document.getElementById('audioDropzone');
+      const videoStatusBadge = document.getElementById('videoStatusBadge');
+      const audioStatusBadge = document.getElementById('audioStatusBadge');
+      const replaceVideoBtn = document.getElementById('replaceVideoBtn');
+      const removeVideoBtn = document.getElementById('removeVideoBtn');
+      const replaceAudioBtn = document.getElementById('replaceAudioBtn');
+      const removeAudioBtn = document.getElementById('removeAudioBtn');
+      const videoMetaText = document.getElementById('videoMetaText');
+      const videoSubMeta = document.getElementById('videoSubMeta');
+      const audioMetaText = document.getElementById('audioMetaText');
+      const audioSubMeta = document.getElementById('audioSubMeta');
+
+      const videoEl = document.getElementById('videoPlayer');
+      const audioEl = document.getElementById('audioElement');
+      const playerEmptyState = document.getElementById('playerEmptyState');
+      const previewStatusBadge = document.getElementById('previewStatusBadge');
+      const previewStatusText = document.getElementById('previewStatusText');
+      const playPauseBtn = document.getElementById('playPauseBtn');
+      const playIcon = document.getElementById('playIcon');
+      const pauseIcon = document.getElementById('pauseIcon');
+      const loopVideoBtn = document.getElementById('loopVideoBtn');
+      const seekSlider = document.getElementById('seekSlider');
+      const currentTimeText = document.getElementById('currentTimeText');
+      const durationText = document.getElementById('durationText');
+
+      const videoVolSlider = document.getElementById('videoVolSlider');
+      const videoVolBadge = document.getElementById('videoVolBadge');
+      const videoMuteBtn = document.getElementById('videoMuteBtn');
+      const videoVolIconOn = document.getElementById('videoVolIconOn');
+      const videoVolIconOff = document.getElementById('videoVolIconOff');
+
+      const audioVolSlider = document.getElementById('audioVolSlider');
+      const audioVolBadge = document.getElementById('audioVolBadge');
+      const audioMuteBtn = document.getElementById('audioMuteBtn');
+      const audioVolIconOn = document.getElementById('audioVolIconOn');
+      const audioVolIconOff = document.getElementById('audioVolIconOff');
+
+      const waveformCanvas = document.getElementById('waveformCanvas');
+      const waveformEmpty = document.getElementById('waveformEmpty');
+      const audioTrimDurBadge = document.getElementById('audioTrimDurBadge');
+      const loopAudioToggle = document.getElementById('loopAudioToggle');
+      const audioStartSlider = document.getElementById('audioStartSlider');
+      const audioStartNum = document.getElementById('audioStartNum');
+      const audioEndSlider = document.getElementById('audioEndSlider');
+      const audioEndNum = document.getElementById('audioEndNum');
+      const audioOffsetSlider = document.getElementById('audioOffsetSlider');
+      const audioOffsetNum = document.getElementById('audioOffsetNum');
+      const fadeInSlider = document.getElementById('fadeInSlider');
+      const fadeInVal = document.getElementById('fadeInVal');
+      const fadeOutSlider = document.getElementById('fadeOutSlider');
+      const fadeOutVal = document.getElementById('fadeOutVal');
+
+      const videoTrimDurBadge = document.getElementById('videoTrimDurBadge');
+      const videoStartSlider = document.getElementById('videoStartSlider');
+      const videoStartNum = document.getElementById('videoStartNum');
+      const videoEndSlider = document.getElementById('videoEndSlider');
+      const videoEndNum = document.getElementById('videoEndNum');
+
+      const outputFilename = document.getElementById('outputFilename');
+      const exportResolution = document.getElementById('exportResolution');
+      const exportFps = document.getElementById('exportFps');
+      const exportBitrate = document.getElementById('exportBitrate');
+      const exportSummaryBadge = document.getElementById('exportSummaryBadge');
+      const exportBtn = document.getElementById('exportBtn');
+      const exportProgressWrap = document.getElementById('exportProgressWrap');
+      const exportStatusText = document.getElementById('exportStatusText');
+      const exportTimeText = document.getElementById('exportTimeText');
+      const exportPercentText = document.getElementById('exportPercentText');
+      const exportProgressBar = document.getElementById('exportProgressBar');
+      const cancelExportBtn = document.getElementById('cancelExportBtn');
+
+      const exportResultPanel = document.getElementById('exportResultPanel');
+      const exportResultMeta = document.getElementById('exportResultMeta');
+      const exportedPreviewVideo = document.getElementById('exportedPreviewVideo');
+      const manualDownloadLink = document.getElementById('manualDownloadLink');
+      const openNewTabBtn = document.getElementById('openNewTabBtn');
+      const shareVideoBtn = document.getElementById('shareVideoBtn');
+      const dismissResultBtn = document.getElementById('dismissResultBtn');
+
+      const resetBtn = document.getElementById('resetBtn');
+      const toastContainer = document.getElementById('toastContainer');
+
+      // --- State ---
+      let hasVideo = false, hasAudio = false;
+      let videoUrl = null, audioUrl = null;
+      let videoDur = 0, audioDur = 0;
+      let vStart = 0, vEnd = 0;
+      let aStart = 0, aEnd = 0, aOffset = 0;
+      let fadeInSec = 0, fadeOutSec = 0;
+      let loopVideo = false, loopAudio = false;
+      let videoVol = 100, videoMuted = false;
+      let audioVol = 100, audioMuted = false;
+      let isSeeking = false, isExporting = false, cancelExportRequested = false;
+
+      let decodedPeaks = null;
+      let audioCtx = null, videoSourceNode = null, audioSourceNode = null;
+      let videoGainNode = null, audioGainNode = null, mixedDestNode = null;
+      let activeRecorder = null, exportTimer = null, exportRafId = null;
+
+      let lastExportUrl = null, lastExportBlob = null, lastExportFilename = '1a-mix-output.webm';
+
+      // --- Helpers ---
+      function fmtTime(sec) {
+        if (!Number.isFinite(sec) || sec < 0) return '00:00';
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      function showToast(msg, type = 'info') {
+        const el = document.createElement('div');
+        const accent =
+          type === 'error'
+            ? 'border-red-500/50 text-red-200'
+            : type === 'success'
+            ? 'border-emerald-500/40 text-platinum'
+            : 'border-obsidian-border text-platinum-dim';
+        el.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl bg-obsidian-card/95 backdrop-blur border ${accent} shadow-xl text-xs font-medium`;
+        el.textContent = msg;
+        toastContainer.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s';
+          setTimeout(() => el.remove(), 260);
+        }, 3000);
+      }
+
+      function paintRange(el, val, max) {
+        const pct = max > 0 ? Math.min(100, Math.max(0, (val / max) * 100)) : 0;
+        el.style.background = `linear-gradient(to right, #F4F4F5 ${pct}%, #27272A ${pct}%)`;
+      }
+
+      // --- Web Audio API Graph ---
+      function ensureAudioGraph() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+          mixedDestNode = audioCtx.createMediaStreamDestination();
+
+          videoGainNode = audioCtx.createGain();
+          audioGainNode = audioCtx.createGain();
+
+          videoSourceNode = audioCtx.createMediaElementSource(videoEl);
+          audioSourceNode = audioCtx.createMediaElementSource(audioEl);
+
+          videoSourceNode.connect(videoGainNode);
+          audioSourceNode.connect(audioGainNode);
+
+          videoGainNode.connect(audioCtx.destination);
+          audioGainNode.connect(audioCtx.destination);
+          videoGainNode.connect(mixedDestNode);
+          audioGainNode.connect(mixedDestNode);
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        applyGainsAtCurrentTime();
+      }
+
+      function computeAudioFadeMultiplier() {
+        if (!hasAudio || !hasVideo) return 1;
+        const tRel = Math.max(0, videoEl.currentTime - vStart);
+        const totalTrimmed = Math.max(0.1, vEnd - vStart);
+        const audioPos = tRel - aOffset;
+        if (audioPos < 0) return 0;
+
+        const clipLen = Math.max(0.1, aEnd - aStart);
+        const localPos = loopAudio ? (audioPos % clipLen) : audioPos;
+        if (!loopAudio && audioPos > clipLen) return 0;
+
+        let mult = 1;
+        if (fadeInSec > 0 && localPos < fadeInSec) {
+          mult = Math.min(mult, localPos / fadeInSec);
+        }
+        const remClip = clipLen - localPos;
+        const remVideo = totalTrimmed - tRel;
+        const effectiveRem = loopAudio ? remVideo : Math.min(remClip, remVideo);
+        if (fadeOutSec > 0 && effectiveRem < fadeOutSec) {
+          mult = Math.min(mult, Math.max(0, effectiveRem / fadeOutSec));
+        }
+        return Math.max(0, Math.min(1, mult));
+      }
+
+      function applyGainsAtCurrentTime() {
+        if (!audioCtx || !videoGainNode || !audioGainNode) return;
+        const vG = videoMuted ? 0 : videoVol / 100;
+        const aG = (audioMuted ? 0 : audioVol / 100) * computeAudioFadeMultiplier();
+        videoGainNode.gain.setTargetAtTime(vG, audioCtx.currentTime, 0.02);
+        audioGainNode.gain.setTargetAtTime(aG, audioCtx.currentTime, 0.02);
+      }
+
+      // --- High-DPI Waveform Decoding & Rendering ---
+      async function decodeWaveform(file) {
+        try {
+          const buf = await file.arrayBuffer();
+          const tmpCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const audioBuf = await tmpCtx.decodeAudioData(buf);
+          const raw = audioBuf.getChannelData(0);
+          const samples = 240;
+          const blockSize = Math.floor(raw.length / samples) || 1;
+          const peaks = new Float32Array(samples);
+          let maxVal = 0.001;
+          for (let i = 0; i < samples; i++) {
+            let peak = 0;
+            const start = i * blockSize;
+            for (let j = 0; j < blockSize && (start + j) < raw.length; j++) {
+              const v = Math.abs(raw[start + j]);
+              if (v > peak) peak = v;
+            }
+            peaks[i] = peak;
+            if (peak > maxVal) maxVal = peak;
+          }
+          for (let i = 0; i < samples; i++) peaks[i] /= maxVal;
+          decodedPeaks = peaks;
+          tmpCtx.close().catch(() => {});
+          waveformEmpty.classList.add('hidden');
+          drawWaveform();
+        } catch (e) {
+          decodedPeaks = null;
+          waveformEmpty.textContent = 'Waveform preview unavailable for this audio format';
+          waveformEmpty.classList.remove('hidden');
+        }
+      }
+
+      function drawWaveform() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = waveformCanvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        waveformCanvas.width = rect.width * dpr;
+        waveformCanvas.height = rect.height * dpr;
+        const ctx = waveformCanvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+
+        const w = rect.width;
+        const h = rect.height;
+        ctx.clearRect(0, 0, w, h);
+        if (!decodedPeaks || audioDur <= 0) return;
+
+        const startX = (aStart / audioDur) * w;
+        const endX = (aEnd / audioDur) * w;
+        const regionW = Math.max(1, endX - startX);
+
+        // Highlight active trim region
+        ctx.fillStyle = 'rgba(244, 244, 245, 0.08)';
+        ctx.fillRect(startX, 0, regionW, h);
+
+        // Draw waveform bars
+        const barW = w / decodedPeaks.length;
+        for (let i = 0; i < decodedPeaks.length; i++) {
+          const x = i * barW;
+          const barH = Math.max(3, decodedPeaks[i] * (h * 0.78));
+          const inRegion = x >= startX && x <= endX;
+          ctx.fillStyle = inRegion ? '#F4F4F5' : '#3F3F46';
+          ctx.fillRect(x, (h - barH) / 2, Math.max(1.2, barW - 1.5), barH);
+        }
+
+        // Draw fade-in / fade-out zone overlays
+        if (fadeInSec > 0) {
+          const fiW = Math.min(regionW / 2, (fadeInSec / audioDur) * w);
+          ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+          ctx.beginPath();
+          ctx.moveTo(startX, h);
+          ctx.lineTo(startX, 0);
+          ctx.lineTo(startX + fiW, 0);
+          ctx.closePath();
+          ctx.fill();
+        }
+        if (fadeOutSec > 0) {
+          const foW = Math.min(regionW / 2, (fadeOutSec / audioDur) * w);
+          ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+          ctx.beginPath();
+          ctx.moveTo(endX, h);
+          ctx.lineTo(endX, 0);
+          ctx.lineTo(endX - foW, 0);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Trim boundary handles
+        ctx.fillStyle = '#F4F4F5';
+        ctx.fillRect(startX, 0, 2, h);
+        ctx.fillRect(Math.max(0, endX - 2), 0, 2, h);
+
+        // Live playhead
+        if (hasVideo && (!videoEl.paused || videoEl.currentTime > vStart)) {
+          const tRel = Math.max(0, videoEl.currentTime - vStart) - aOffset;
+          if (tRel >= 0) {
+            const clipLen = Math.max(0.1, aEnd - aStart);
+            const posInClip = loopAudio ? (tRel % clipLen) : Math.min(clipLen, tRel);
+            const phX = ((aStart + posInClip) / audioDur) * w;
+            ctx.fillStyle = '#10B981';
+            ctx.fillRect(phX - 1, 0, 2, h);
+          }
+        }
+      }
+
+      window.addEventListener('resize', drawWaveform);
+
+      // --- Audio Sync ---
+      function syncAudio(forcePlay = false) {
+        if (!hasAudio || !hasVideo) return;
+        const tRel = videoEl.currentTime - vStart;
+        const audioElapsed = tRel - aOffset;
+        if (audioElapsed < 0) {
+          if (!audioEl.paused) audioEl.pause();
+          return;
+        }
+        const clipLen = Math.max(0.1, aEnd - aStart);
+        if (!loopAudio && audioElapsed >= clipLen) {
+          if (!audioEl.paused) audioEl.pause();
+          return;
+        }
+        const target = aStart + (loopAudio ? (audioElapsed % clipLen) : audioElapsed);
+        if (Math.abs(audioEl.currentTime - target) > 0.22) {
+          try { audioEl.currentTime = target; } catch (e) {}
+        }
+        if ((forcePlay || !videoEl.paused) && audioEl.paused) {
+          audioEl.play().catch(() => {});
+        }
+        applyGainsAtCurrentTime();
+      }
+
+      // --- UI Helpers ---
+      function updateVolumeUI() {
+        videoVolBadge.textContent = videoMuted ? 'MUTED' : `${videoVol}%`;
+        videoVolIconOn.classList.toggle('hidden', videoMuted);
+        videoVolIconOff.classList.toggle('hidden', !videoMuted);
+        videoVolSlider.value = videoVol;
+        paintRange(videoVolSlider, videoMuted ? 0 : videoVol, 200);
+
+        audioVolBadge.textContent = audioMuted ? 'MUTED' : `${audioVol}%`;
+        audioVolIconOn.classList.toggle('hidden', audioMuted);
+        audioVolIconOff.classList.toggle('hidden', !audioMuted);
+        audioVolSlider.value = audioVol;
+        paintRange(audioVolSlider, audioMuted ? 0 : audioVol, 200);
+
+        if (hasVideo) {
+          previewStatusBadge.classList.remove('hidden');
+          if (!hasAudio || audioMuted || audioVol === 0) {
+            previewStatusText.textContent = 'Video Audio Only';
+          } else if (videoMuted || videoVol === 0) {
+            previewStatusText.textContent = 'Added Audio Only';
+          } else {
+            previewStatusText.textContent = 'Dual Mix Active';
+          }
+        }
+      }
+
+      function computeDims(srcW, srcH, resVal) {
+        let w = srcW || 1280, h = srcH || 720;
+        if (resVal !== 'original') {
+          const short = parseInt(resVal, 10) || 1080;
+          if (w >= h) {
+            h = short;
+            w = Math.round(((srcW || 1280) / (srcH || 720)) * short);
+          } else {
+            w = short;
+            h = Math.round(((srcH || 720) / (srcW || 1280)) * short);
+          }
+        }
+        return { width: w % 2 === 0 ? w : w + 1, height: h % 2 === 0 ? h : h + 1 };
+      }
+
+      function updateExportSummary() {
+        const resVal = exportResolution.value;
+        const fps = parseInt(exportFps.value, 10) || 30;
+        const bps = parseInt(exportBitrate.value, 10) || 6000000;
+        const dur = hasVideo ? Math.max(0.1, vEnd - vStart) : 0;
+        const estMB = ((bps + 128000) * dur) / (8 * 1024 * 1024);
+        const dims = hasVideo ? computeDims(videoEl.videoWidth, videoEl.videoHeight, resVal) : null;
+        const resStr = dims ? `${dims.width}×${dims.height}` : (resVal === 'original' ? 'Original' : `${resVal}p`);
+        exportSummaryBadge.textContent = `${resStr} • ${fps} fps • ${fmtTime(dur)} • ~${estMB.toFixed(1)} MB`;
+        videoTrimDurBadge.textContent = `${fmtTime(dur)} duration`;
+        audioTrimDurBadge.textContent = `${fmtTime(Math.max(0, aEnd - aStart))} selected`;
+      }
+
+      // --- File Loading & Removal ---
+      function loadVideo(file) {
+        if (!file) return;
+        if (videoUrl) URL.revokeObjectURL(videoUrl);
+        videoUrl = URL.createObjectURL(file);
+        videoEl.src = videoUrl;
+        videoEl.load();
+        hasVideo = true;
+
+        videoMetaText.textContent = file.name;
+        videoMetaText.classList.add('text-platinum');
+        videoStatusBadge.textContent = 'Loaded';
+        replaceVideoBtn.classList.remove('hidden');
+        removeVideoBtn.classList.remove('hidden');
+        videoEl.classList.remove('hidden');
+        playerEmptyState.classList.add('hidden');
+        playPauseBtn.disabled = false;
+        seekSlider.disabled = false;
+        exportBtn.disabled = false;
+        updateVolumeUI();
+        showToast(`Loaded video: ${file.name}`, 'success');
+      }
+
+      function loadAudio(file) {
+        if (!file) return;
+        if (audioUrl) URL.revokeObjectURL(audioUrl);
+        audioUrl = URL.createObjectURL(file);
+        audioEl.src = audioUrl;
+        audioEl.load();
+        hasAudio = true;
+
+        audioMetaText.textContent = file.name;
+        audioMetaText.classList.add('text-platinum');
+        audioStatusBadge.textContent = 'Loaded';
+        replaceAudioBtn.classList.remove('hidden');
+        removeAudioBtn.classList.remove('hidden');
+        decodeWaveform(file);
+        updateVolumeUI();
+        showToast(`Loaded audio: ${file.name}`, 'success');
+      }
+
+      function clearVideo() {
+        videoEl.pause();
+        if (videoUrl) { URL.revokeObjectURL(videoUrl); videoUrl = null; }
+        videoEl.removeAttribute('src'); videoEl.load();
+        hasVideo = false; videoDur = 0; vStart = 0; vEnd = 0;
+        videoEl.classList.add('hidden');
+        playerEmptyState.classList.remove('hidden');
+        previewStatusBadge.classList.add('hidden');
+        replaceVideoBtn.classList.add('hidden');
+        removeVideoBtn.classList.add('hidden');
+        videoMetaText.textContent = 'Drag & drop or click • MP4, WebM, MOV';
+        videoMetaText.classList.remove('text-platinum');
+        videoSubMeta.classList.add('hidden');
+        videoStatusBadge.textContent = 'Required';
+        playPauseBtn.disabled = true; seekSlider.disabled = true; exportBtn.disabled = true;
+        videoStartSlider.disabled = true; videoEndSlider.disabled = true;
+        videoStartNum.disabled = true; videoEndNum.disabled = true;
+        currentTimeText.textContent = '00:00'; durationText.textContent = '00:00';
+        updateExportSummary();
+      }
+
+      function clearAudio() {
+        audioEl.pause();
+        if (audioUrl) { URL.revokeObjectURL(audioUrl); audioUrl = null; }
+        audioEl.removeAttribute('src'); audioEl.load();
+        hasAudio = false; audioDur = 0; aStart = 0; aEnd = 0; aOffset = 0; decodedPeaks = null;
+        replaceAudioBtn.classList.add('hidden');
+        removeAudioBtn.classList.add('hidden');
+        audioMetaText.textContent = 'Drag & drop or click • MP3, WAV, M4A, OGG';
+        audioMetaText.classList.remove('text-platinum');
+        audioSubMeta.classList.add('hidden');
+        audioStatusBadge.textContent = 'Optional';
+        audioStartSlider.disabled = true; audioEndSlider.disabled = true;
+        audioStartNum.disabled = true; audioEndNum.disabled = true;
+        audioOffsetSlider.disabled = true; audioOffsetNum.disabled = true;
+        audioOffsetSlider.value = 0; audioOffsetNum.value = '0.0';
+        waveformEmpty.textContent = 'Upload an audio track to view its waveform, trim region & fade zones';
+        waveformEmpty.classList.remove('hidden');
+        drawWaveform(); updateVolumeUI(); updateExportSummary();
+      }
+
+      replaceVideoBtn.addEventListener('click', (e) => { e.stopPropagation(); videoFileInput.click(); });
+      removeVideoBtn.addEventListener('click', (e) => { e.stopPropagation(); clearVideo(); });
+      replaceAudioBtn.addEventListener('click', (e) => { e.stopPropagation(); audioFileInput.click(); });
+      removeAudioBtn.addEventListener('click', (e) => { e.stopPropagation(); clearAudio(); });
+
+      function bindDropzone(zone, input, onFile) {
+        zone.addEventListener('click', () => input.click());
+        zone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+        input.addEventListener('change', (e) => { if (e.target.files?.[0]) onFile(e.target.files[0]); input.value = ''; });
+        ['dragenter', 'dragover'].forEach((ev) => zone.addEventListener(ev, (e) => { e.preventDefault(); zone.classList.add('dropzone-active'); }));
+        ['dragleave', 'drop'].forEach((ev) => zone.addEventListener(ev, (e) => { e.preventDefault(); zone.classList.remove('dropzone-active'); }));
+        zone.addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (f) onFile(f); });
+      }
+      bindDropzone(videoDropzone, videoFileInput, loadVideo);
+      bindDropzone(audioDropzone, audioFileInput, loadAudio);
+
+      // --- Metadata Loaded ---
+      videoEl.addEventListener('loadedmetadata', () => {
+        videoDur = videoEl.duration || 0;
+        vStart = 0; vEnd = videoDur;
+        videoSubMeta.textContent = `${fmtTime(videoDur)} • ${videoEl.videoWidth}×${videoEl.videoHeight}`;
+        videoSubMeta.classList.remove('hidden');
+
+        videoStartSlider.max = videoDur; videoEndSlider.max = videoDur;
+        videoStartSlider.value = 0; videoEndSlider.value = videoDur;
+        videoStartNum.value = '0.0'; videoEndNum.value = videoDur.toFixed(1);
+        videoStartSlider.disabled = false; videoEndSlider.disabled = false;
+        videoStartNum.disabled = false; videoEndNum.disabled = false;
+        paintRange(videoStartSlider, 0, videoDur);
+        paintRange(videoEndSlider, videoDur, videoDur);
+
+        audioOffsetSlider.max = Math.max(1, videoDur);
+        seekSlider.max = videoDur;
+        seekSlider.value = 0;
+        durationText.textContent = fmtTime(videoDur);
+        updateExportSummary();
+      });
+
+      audioEl.addEventListener('loadedmetadata', () => {
+        audioDur = audioEl.duration || 0;
+        aStart = 0; aEnd = audioDur;
+        audioSubMeta.textContent = `Duration: ${fmtTime(audioDur)}`;
+        audioSubMeta.classList.remove('hidden');
+
+        audioStartSlider.max = audioDur; audioEndSlider.max = audioDur;
+        audioStartSlider.value = 0; audioEndSlider.value = audioDur;
+        audioStartNum.value = '0.0'; audioEndNum.value = audioDur.toFixed(1);
+        audioStartSlider.disabled = false; audioEndSlider.disabled = false;
+        audioStartNum.disabled = false; audioEndNum.disabled = false;
+        audioOffsetSlider.disabled = false; audioOffsetNum.disabled = false;
+        paintRange(audioStartSlider, 0, audioDur);
+        paintRange(audioEndSlider, audioDur, audioDur);
+        drawWaveform(); updateExportSummary();
+      });
+
+      // --- Playback ---
+      async function togglePlay() {
+        if (!hasVideo) return;
+        ensureAudioGraph();
+        if (videoEl.paused) {
+          if (videoEl.currentTime < vStart || videoEl.currentTime >= vEnd - 0.05) {
+            videoEl.currentTime = vStart;
+          }
+          await videoEl.play().catch(() => {});
+          syncAudio(true);
+        } else {
+          videoEl.pause();
+          audioEl.pause();
+        }
+      }
+      playPauseBtn.addEventListener('click', togglePlay);
+      videoEl.addEventListener('play', () => { playIcon.classList.add('hidden'); pauseIcon.classList.remove('hidden'); });
+      videoEl.addEventListener('pause', () => { playIcon.classList.remove('hidden'); pauseIcon.classList.add('hidden'); audioEl.pause(); });
+
+      loopVideoBtn.addEventListener('click', () => {
+        loopVideo = !loopVideo;
+        loopVideoBtn.classList.toggle('bg-platinum', loopVideo);
+        loopVideoBtn.classList.toggle('text-obsidian-bg', loopVideo);
+        loopVideoBtn.classList.toggle('text-platinum-dim', !loopVideo);
+      });
+
+      videoEl.addEventListener('timeupdate', () => {
+        if (!isExporting && videoEl.currentTime >= vEnd) {
+          if (loopVideo) {
+            videoEl.currentTime = vStart;
+            syncAudio(true);
+          } else {
+            videoEl.pause();
+            audioEl.pause();
+            videoEl.currentTime = vStart;
+          }
+        }
+        if (!isSeeking) {
+          const rel = Math.max(0, videoEl.currentTime - vStart);
+          const trimmedDur = Math.max(0.1, vEnd - vStart);
+          seekSlider.max = trimmedDur;
+          seekSlider.value = rel;
+          currentTimeText.textContent = fmtTime(rel);
+          durationText.textContent = fmtTime(trimmedDur);
+          paintRange(seekSlider, rel, trimmedDur);
+        }
+        if (!videoEl.paused && hasAudio) syncAudio(false);
+        drawWaveform();
+      });
+
+      seekSlider.addEventListener('input', () => {
+        isSeeking = true;
+        const rel = parseFloat(seekSlider.value) || 0;
+        currentTimeText.textContent = fmtTime(rel);
+        paintRange(seekSlider, rel, parseFloat(seekSlider.max) || 1);
+      });
+      seekSlider.addEventListener('change', () => {
+        const rel = parseFloat(seekSlider.value) || 0;
+        videoEl.currentTime = vStart + rel;
+        if (hasAudio) syncAudio(!videoEl.paused);
+        isSeeking = false;
+        drawWaveform();
+      });
+
+      // --- Volume & Presets ---
+      videoVolSlider.addEventListener('input', () => {
+        ensureAudioGraph();
+        videoVol = parseInt(videoVolSlider.value, 10);
+        if (videoVol > 0) videoMuted = false;
+        updateVolumeUI(); applyGainsAtCurrentTime();
+      });
+      audioVolSlider.addEventListener('input', () => {
+        ensureAudioGraph();
+        audioVol = parseInt(audioVolSlider.value, 10);
+        if (audioVol > 0) audioMuted = false;
+        updateVolumeUI(); applyGainsAtCurrentTime();
+      });
+      videoMuteBtn.addEventListener('click', () => { ensureAudioGraph(); videoMuted = !videoMuted; updateVolumeUI(); applyGainsAtCurrentTime(); });
+      audioMuteBtn.addEventListener('click', () => { ensureAudioGraph(); audioMuted = !audioMuted; updateVolumeUI(); applyGainsAtCurrentTime(); });
+
+      document.querySelectorAll('.mix-preset').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          ensureAudioGraph();
+          videoVol = parseInt(btn.dataset.v, 10);
+          audioVol = parseInt(btn.dataset.a, 10);
+          videoMuted = videoVol === 0;
+          audioMuted = audioVol === 0;
+          updateVolumeUI(); applyGainsAtCurrentTime();
+          showToast(`Preset: Video ${videoVol}% / Audio ${audioVol}%`);
+        });
+      });
+
+      // --- Audio Trim, Offset, Loop & Fade Controls ---
+      function setAudioStart(val) {
+        aStart = Math.max(0, Math.min(val, aEnd - 0.1));
+        audioStartSlider.value = aStart; audioStartNum.value = aStart.toFixed(1);
+        paintRange(audioStartSlider, aStart, audioDur);
+        drawWaveform(); updateExportSummary();
+      }
+      function setAudioEnd(val) {
+        aEnd = Math.min(audioDur, Math.max(val, aStart + 0.1));
+        audioEndSlider.value = aEnd; audioEndNum.value = aEnd.toFixed(1);
+        paintRange(audioEndSlider, aEnd, audioDur);
+        drawWaveform(); updateExportSummary();
+      }
+      function setAudioOffset(val) {
+        const maxOff = parseFloat(audioOffsetSlider.max) || 60;
+        aOffset = Math.max(0, Math.min(val, maxOff));
+        audioOffsetSlider.value = aOffset; audioOffsetNum.value = aOffset.toFixed(1);
+        paintRange(audioOffsetSlider, aOffset, maxOff);
+        drawWaveform();
+      }
+
+      audioStartSlider.addEventListener('input', () => setAudioStart(parseFloat(audioStartSlider.value) || 0));
+      audioStartNum.addEventListener('change', () => setAudioStart(parseFloat(audioStartNum.value) || 0));
+      audioEndSlider.addEventListener('input', () => setAudioEnd(parseFloat(audioEndSlider.value) || 0));
+      audioEndNum.addEventListener('change', () => setAudioEnd(parseFloat(audioEndNum.value) || 0));
+      audioOffsetSlider.addEventListener('input', () => setAudioOffset(parseFloat(audioOffsetSlider.value) || 0));
+      audioOffsetNum.addEventListener('change', () => setAudioOffset(parseFloat(audioOffsetNum.value) || 0));
+
+      loopAudioToggle.addEventListener('change', () => { loopAudio = loopAudioToggle.checked; });
+      fadeInSlider.addEventListener('input', () => {
+        fadeInSec = parseFloat(fadeInSlider.value) || 0;
+        fadeInVal.textContent = `${fadeInSec.toFixed(1)}s`;
+        paintRange(fadeInSlider, fadeInSec, 5);
+        applyGainsAtCurrentTime();
+        drawWaveform();
+      });
+      fadeOutSlider.addEventListener('input', () => {
+        fadeOutSec = parseFloat(fadeOutSlider.value) || 0;
+        fadeOutVal.textContent = `${fadeOutSec.toFixed(1)}s`;
+        paintRange(fadeOutSlider, fadeOutSec, 5);
+        applyGainsAtCurrentTime();
+        drawWaveform();
+      });
+
+      // --- Video Trim ---
+      function setVideoStart(val) {
+        vStart = Math.max(0, Math.min(val, vEnd - 0.1));
+        videoStartSlider.value = vStart; videoStartNum.value = vStart.toFixed(1);
+        paintRange(videoStartSlider, vStart, videoDur);
+        if (videoEl.currentTime < vStart) videoEl.currentTime = vStart;
+        updateExportSummary();
+      }
+      function setVideoEnd(val) {
+        vEnd = Math.min(videoDur, Math.max(val, vStart + 0.1));
+        videoEndSlider.value = vEnd; videoEndNum.value = vEnd.toFixed(1);
+        paintRange(videoEndSlider, vEnd, videoDur);
+        updateExportSummary();
+      }
+      videoStartSlider.addEventListener('input', () => setVideoStart(parseFloat(videoStartSlider.value) || 0));
+      videoStartNum.addEventListener('change', () => setVideoStart(parseFloat(videoStartNum.value) || 0));
+      videoEndSlider.addEventListener('input', () => setVideoEnd(parseFloat(videoEndSlider.value) || 0));
+      videoEndNum.addEventListener('change', () => setVideoEnd(parseFloat(videoEndNum.value) || 0));
+
+      [exportResolution, exportFps, exportBitrate].forEach((el) => el.addEventListener('change', updateExportSummary));
+
+      // --- Export Engine & Sandbox-Safe Result Panel ---
+      function clearExportResult() {
+        if (lastExportUrl) {
+          URL.revokeObjectURL(lastExportUrl);
+          lastExportUrl = null;
+        }
+        lastExportBlob = null;
+        exportedPreviewVideo.removeAttribute('src');
+        exportedPreviewVideo.load();
+        exportResultPanel.classList.add('hidden');
+      }
+
+      dismissResultBtn.addEventListener('click', () => exportResultPanel.classList.add('hidden'));
+
+      openNewTabBtn.addEventListener('click', () => {
+        if (lastExportUrl) window.open(lastExportUrl, '_blank', 'noopener');
+      });
+
+      shareVideoBtn.addEventListener('click', async () => {
+        if (!lastExportBlob || !navigator.share) return;
+        try {
+          const file = new File([lastExportBlob], lastExportFilename, { type: lastExportBlob.type || 'video/webm' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: lastExportFilename });
+          } else {
+            await navigator.share({ title: lastExportFilename, url: lastExportUrl });
+          }
+        } catch (err) {
+          // User cancelled share sheet
+        }
+      });
+
+      function finishExportUI() {
+        isExporting = false;
+        cancelExportRequested = false;
+        if (exportRafId) { cancelAnimationFrame(exportRafId); exportRafId = null; }
+        if (exportTimer) { clearInterval(exportTimer); exportTimer = null; }
+        exportBtn.disabled = !hasVideo;
+        resetBtn.disabled = false;
+        exportProgressWrap.classList.add('hidden');
+        exportProgressBar.style.width = '0%';
+      }
+
+      cancelExportBtn.addEventListener('click', () => {
+        cancelExportRequested = true;
+        if (activeRecorder && activeRecorder.state === 'recording') activeRecorder.stop();
+        videoEl.pause();
+        audioEl.pause();
+        showToast('Export cancelled');
+      });
+
+      exportBtn.addEventListener('click', async () => {
+        if (!hasVideo || isExporting) return;
+        ensureAudioGraph();
+        clearExportResult();
+
+        const fps = parseInt(exportFps.value, 10) || 30;
+        const bitrate = parseInt(exportBitrate.value, 10) || 6000000;
+        const { width: tW, height: tH } = computeDims(videoEl.videoWidth, videoEl.videoHeight, exportResolution.value);
+        const trimDur = Math.max(0.1, vEnd - vStart);
+
+        isExporting = true;
+        cancelExportRequested = false;
+        exportBtn.disabled = true;
+        resetBtn.disabled = true;
+        exportProgressWrap.classList.remove('hidden');
+        exportStatusText.textContent = `Rendering ${tW}×${tH} • ${fps} fps...`;
+        exportTimeText.textContent = `00:00 / ${fmtTime(trimDur)}`;
+
+        videoEl.pause();
+        audioEl.pause();
+        videoEl.currentTime = vStart;
+        await new Promise((r) => setTimeout(r, 150));
+
+        const offCanvas = document.createElement('canvas');
+        offCanvas.width = tW;
+        offCanvas.height = tH;
+        const ctx = offCanvas.getContext('2d');
+        ctx.drawImage(videoEl, 0, 0, tW, tH);
+
+        const cStream = offCanvas.captureStream(fps);
+        const combined = new MediaStream([
+          ...cStream.getVideoTracks(),
+          ...mixedDestNode.stream.getAudioTracks(),
+        ]);
+
+        const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
+          ? 'video/webm;codecs=vp9,opus'
+          : MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')
+          ? 'video/webm;codecs=vp8,opus'
+          : 'video/webm';
+
+        const chunks = [];
+        try {
+          activeRecorder = new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: bitrate });
+        } catch (err) {
+          activeRecorder = new MediaRecorder(combined);
+        }
+
+        activeRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+
+        activeRecorder.onstop = () => {
+          if (!cancelExportRequested && chunks.length > 0) {
+            const blob = new Blob(chunks, { type: mime });
+            const url = URL.createObjectURL(blob);
+            const rawName = (outputFilename.value || '1a-mix-output').trim().replace(/\.webm$/i, '');
+            const fileName = `${rawName || '1a-mix-output'}.webm`;
+
+            lastExportBlob = blob;
+            lastExportUrl = url;
+            lastExportFilename = fileName;
+
+            const actualMB = (blob.size / (1024 * 1024)).toFixed(2);
+            exportResultMeta.textContent = `${fileName} • ${actualMB} MB • ${tW}×${tH} • ${fps} fps • ${mime}`;
+            exportedPreviewVideo.src = url;
+            manualDownloadLink.href = url;
+            manualDownloadLink.download = fileName;
+
+            // Show Share/Save button on devices supporting navigator.share
+            if (typeof navigator.share === 'function') {
+              shareVideoBtn.classList.remove('hidden');
+            } else {
+              shareVideoBtn.classList.add('hidden');
+            }
+
+            exportResultPanel.classList.remove('hidden');
+            exportResultPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+            // Attempt automatic download safely
+            try {
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = fileName;
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+            } catch (e) {}
+
+            showToast(`Export complete: ${fileName} (${actualMB} MB)`, 'success');
+          }
+          finishExportUI();
+        };
+
+        activeRecorder.start(250);
+        const renderLoop = () => {
+          if (!isExporting || cancelExportRequested) return;
+          if (videoEl.readyState >= 2) ctx.drawImage(videoEl, 0, 0, tW, tH);
+          applyGainsAtCurrentTime();
+          exportRafId = requestAnimationFrame(renderLoop);
+        };
+
+        await videoEl.play().catch(() => {});
+        if (hasAudio) syncAudio(true);
+        exportRafId = requestAnimationFrame(renderLoop);
+
+        exportTimer = setInterval(() => {
+          if (cancelExportRequested) return;
+          const elapsed = Math.max(0, videoEl.currentTime - vStart);
+          const pct = Math.min(100, Math.round((elapsed / trimDur) * 100));
+          exportProgressBar.style.width = `${pct}%`;
+          exportPercentText.textContent = `${pct}%`;
+          exportTimeText.textContent = `${fmtTime(elapsed)} / ${fmtTime(trimDur)}`;
+
+          if (videoEl.currentTime >= vEnd || videoEl.ended) {
+            videoEl.pause();
+            audioEl.pause();
+            if (activeRecorder && activeRecorder.state === 'recording') activeRecorder.stop();
+          }
+        }, 120);
+      });
+
+      // --- Reset Project ---
+      resetBtn.addEventListener('click', () => {
+        if (isExporting) return;
+        clearVideo();
+        clearAudio();
+        clearExportResult();
+        videoVol = 100; audioVol = 100; videoMuted = false; audioMuted = false;
+        fadeInSec = 0; fadeOutSec = 0;
+        fadeInSlider.value = 0; fadeOutSlider.value = 0;
+        fadeInVal.textContent = '0.0s'; fadeOutVal.textContent = '0.0s';
+        loopAudio = false; loopAudioToggle.checked = false;
+        outputFilename.value = '1a-mix-output';
+        exportResolution.value = '1080'; exportFps.value = '30'; exportBitrate.value = '6000000';
+        updateVolumeUI(); updateExportSummary();
+        paintRange(fadeInSlider, 0, 5); paintRange(fadeOutSlider, 0, 5);
+        showToast('Project reset');
+      });
+
+      // Initial UI Paint
+      updateVolumeUI();
+      updateExportSummary();
+      paintRange(fadeInSlider, 0, 5);
+      paintRange(fadeOutSlider, 0, 5);
+      paintRange(seekSlider, 0, 1);
+    })();
+  </script>
+</body>
+</html>
